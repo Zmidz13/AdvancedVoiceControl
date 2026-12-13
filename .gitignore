@@ -12,3 +12,6 @@
 Thumbs.db
 .vscode/
 .idea/
+
+# Local packaging output; release assets are uploaded separately.
+/dist/

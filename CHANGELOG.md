@@ -2,9 +2,22 @@
 
 All notable changes to AdvancedVoiceControl are documented here.
 
-## [0.1.0] - Unreleased
+## [Unreleased]
+
+## [0.1.0-alpha.1] - 2026-12-13
 
 ### Added
-- Initial Rust workspace and public project scaffolding.
-- Security, contribution, architecture and roadmap documentation.
-- First Windows-first desktop and voice-control implementation is in progress.
+- Independent Rust workspace split into core, Windows platform, speech, provider and desktop crates.
+- Native Windows desktop shell with a clean, light visual design.
+- Right-Ctrl push-to-talk with microphone capture only while the key is held; voice capture is disabled when the local model is missing.
+- Local Whisper.cpp transcription through a GGML model.
+- Local-first PT-PT, English and Spanish command routing for the initial supported command set.
+- Optional OpenAI-compatible structured-intent provider, disabled by default.
+- Allowlisted Windows app launch/close, system volume, browser shortcuts, scrolling and pointer movement.
+- Cancellation, action limits, high-impact confirmation previews and explicit failures for unsupported actions.
+- Apache-2.0 licensing, security and contribution guidance, CI workflow, issue templates and community roadmap.
+- First Windows x64 alpha package.
+
+### Known limitations
+- Text injection, screen-aware targeting, Office/WhatsApp workflows, remote control, plugin SDK, GPU acceleration and auto-update are not implemented yet.
+- The local Whisper model is downloaded separately and is not included in the repository or release archive.
