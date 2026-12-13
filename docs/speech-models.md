@@ -1,10 +1,10 @@
 # Speech models
 
-AVC uses the whisper.cpp runtime through the Rust whisper-rs adapter. The speech path is local: audio is captured only during Right-Ctrl push-to-talk, resampled to mono 16 kHz, transcribed on-device and then discarded from memory after the request lifecycle.
+AVC uses the whisper.cpp runtime through the Rust whisper-rs adapter. The speech path is local: audio is captured during push-to-talk or the five-second level test, resampled to mono 16 kHz, transcribed on-device and then discarded from memory after the request lifecycle.
 
 ## Default model
 
-The default configuration expects ggml-small.bin from the ggerganov/whisper.cpp model repository. The weights are not included in the repository. Download them with scripts/download-model.ps1 or obtain a compatible GGML model from the upstream project.
+The default configuration expects ggml-small.bin from the ggerganov/whisper.cpp model repository. The weights are not included in the repository. Use Settings to download Tiny, Base or Small. The downloader checks the expected byte length and SHA-256 before renaming a partial file. A server ignoring Range causes a fresh download.
 
 The GGML format is specific to whisper.cpp. Faster-Whisper/CTranslate2 model folders and ONNX/PyTorch checkpoints cannot be renamed and loaded as GGML files.
 

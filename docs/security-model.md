@@ -20,15 +20,15 @@ The model returns a typed plan. It does not run shell commands, PowerShell, scri
 
 ### Action policy
 
-Actions are classified by risk. Read-only and reversible actions may run directly. Destructive or externally consequential actions require explicit confirmation. Unsupported actions fail closed. Plans have action-count and time budgets.
+Actions are classified by risk. Read-only and reversible actions may run directly. Destructive or externally consequential actions require explicit confirmation. Unsupported actions fail closed. Plans have action-count limits. Individual HTTP calls and helper processes have timeouts. Continuous scrolling runs until stopped.
 
 ### Microphone lifecycle
 
-Push-to-talk is edge-triggered. Capture begins on Right Ctrl press and ends on release. No wake-word or always-listening mode is enabled by default. Audio is not persisted unless a future explicit opt-in feature is added.
+Push-to-talk is edge-triggered. Capture runs while the configured shortcut is held or during a five-second microphone test. No wake-word or always-listening mode is enabled by default. Audio is not persisted unless a future explicit opt-in feature is added.
 
 ### Network and secrets
 
-AI networking is disabled until the user configures a provider. TLS is required for remote provider requests. Keys are read from environment variables or OS-protected storage in a later release; they must never be committed. Remote control is disabled by default and will bind to loopback unless the user explicitly pairs a LAN device.
+AI networking is disabled until the user configures a provider. TLS is required for remote provider requests. The desktop stores keys in Windows Credential Manager. Do not commit credentials. Remote control is disabled by default and will bind to loopback unless the user explicitly pairs a LAN device.
 
 ### Cancellation
 
@@ -37,3 +37,7 @@ Cancellation is a high-priority control path, independent of the model. Repeated
 ## User responsibilities
 
 Review permissions, keep Windows and dependencies updated, do not expose the remote server to the public internet, and review confirmations before approving actions that send messages, delete data, or alter system state.
+
+## Desktop boundaries
+
+A fixed Windows PowerShell helper performs UI Automation, theme changes and optional speech. The command text is compiled into the binary. Input text for speech is passed as data. The helper is stopped on cancellation or timeout. Window and accessible tab checks reduce mistakes but cannot authenticate page identity. The grid is a direct local click command with foreground checks, outside the provider schema. Avoid sensitive targets. Already dispatched OS actions cannot be undone by cancellation.

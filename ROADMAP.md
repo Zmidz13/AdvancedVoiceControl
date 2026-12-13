@@ -19,10 +19,10 @@ This roadmap describes intended work, not a promise that every item is already i
 
 - [ ] Foreground-window and accessibility-tree context
 - [ ] Screen capture with privacy-aware preview
-- [ ] Numbered target grid for voice selection of visible controls
+- [ ] Extend the primary-display grid to multiple monitors and labelled controls
 - [ ] Goal checks after each UI action; application-scope preservation
-- [ ] Dialog handling and follow-up question state
-- [ ] Browser tab management for Brave, Chrome, Edge and Firefox
+- [ ] Multi-turn task history and recovery across sessions
+- [ ] Verify named tab support across Brave, Chrome, Edge and Firefox
 
 ## 0.3 — Productivity integrations
 
@@ -43,7 +43,7 @@ This roadmap describes intended work, not a promise that every item is already i
 ## 1.0 — Public release
 
 - [ ] Signed Windows installer and reproducible release pipeline
-- [ ] Model download integrity checks and rollback-safe updates
+- [ ] Rollback-safe updates and signature validation
 - [ ] Crash-safe settings migration
 - [ ] End-to-end test matrix on supported Windows versions
 - [ ] Accessibility review and translated documentation

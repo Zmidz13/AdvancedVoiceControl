@@ -1,83 +1,30 @@
 # AdvancedVoiceControl
 
-**A tua voz. O teu computador. As tuas regras.**
+Controla o Windows por voz ou por texto. Os comandos habituais funcionam localmente. A interpretação por IA é opcional e vem desativada.
 
-O AdvancedVoiceControl (AVC) é um agente de controlo por voz e automação do ambiente de trabalho, nativo em Rust e orientado para Windows. Foi concebido para executar comandos simples localmente, usar reconhecimento de voz offline e recorrer a um modelo de IA apenas quando a interpretação o justifica.
+[Transferir para Windows x64](https://github.com/Zmidz13/AdvancedVoiceControl/releases/tag/v0.1.0-alpha.2) · [English](README.md)
 
-> **Estado:** desenvolvimento inicial. A primeira versão pública está focada no Windows, push-to-talk, reconhecimento local, comandos determinísticos e interpretação opcional por IA. Consulta o [roteiro](ROADMAP.md) para distinguir o que está implementado do que ainda está planeado.
+![Vista geral no modo escuro](docs/images/dark.png)
 
-## Princípios
+## Instalar e falar
 
-- **Local primeiro:** os comandos conhecidos são resolvidos no computador, sem chamadas à API.
-- **Push-to-talk:** Ctrl direito é a tecla predefinida. O microfone só é aberto enquanto a tecla está premida.
-- **Privacidade:** a transcrição Whisper é local; telemetria, envio de falhas e retenção de áudio estão desligados por predefinição.
-- **Segurança:** a IA propõe ações tipadas e limitadas. Não recebe acesso a uma shell arbitrária.
-- **Interrupção imediata:** «para» cancela a tarefa em curso; ações contínuas verificam o estado de cancelamento.
-- **Extensibilidade:** arquitetura modular em Rust, com fornecedores de IA opcionais e integrações nativas.
+1. Em Windows 10 ou 11 x64, executa o **Setup** ou extrai o ZIP **Portable** e abre AdvancedVoiceControl.exe. A versão alfa ainda não tem assinatura digital. Confere o SHA-256 em SHA256SUMS.txt. Instala o [runtime Microsoft C++ x64](https://aka.ms/vs/17/release/vc_redist.x64.exe) se necessário.
+2. Em **Definições**, escolhe o microfone e testa o nível durante cinco segundos.
+3. Escolhe um modelo Whisper e clica em **Transferir**. O Tiny é mais leve. O Small ocupa mais memória. Podes interromper e retomar a transferência. Guarda a escolha e reinicia a aplicação.
+4. Mantém **Ctrl direito** premido, diz «aumenta o volume» e larga. Também podes escrever um pedido sem instalar um modelo.
+5. Para interromper, prime **F12** ou diz «para». A voz precisa de tempo para ser transcrita. Em caso de urgência, usa a tecla.
 
-## Requisitos
+Para mudar de versão, fecha a aplicação e volta a executar o instalador ou substitui os ficheiros portáteis. Ambas as versões utilizam %LOCALAPPDATA%\AdvancedVoiceControl. A desinstalação preserva os modelos, as definições e as credenciais. Para os apagar, remove primeiro as chaves nas definições e elimina a pasta de dados se já não precisares dela.
 
-- Windows 10/11 de 64 bits.
-- Rust stable, Visual Studio Build Tools com a carga de trabalho C++ e Windows SDK.
-- CMake e LLVM/Clang com libclang. A configura??o local predefinida espera encontrar o libclang em `C:\Program Files\LLVM\bin`; define `LIBCLANG_PATH` se o instalares noutro local.
-- Microfone. GPU dedicada é opcional.
+## Experimentar
 
-## Instalação para desenvolvimento
+- «Vai ao ChatGPT» procura um separador acessível no navegador em primeiro plano. «Abre um novo separador com o ChatGPT» envia o endereço ao navegador predefinido do Windows.
+- «Fecha o separador do X» requer confirmação. Responde «sim» ou «não» sem mudar de janela. A identificação baseia-se no título acessível e não autentica o domínio.
+- «Mostra a grelha» e «clica no número 3» selecionam a célula superior direita do ecrã principal. A grelha expira após 30 segundos. Usa apenas alvos seguros.
+- Em **Definições**, escolhe o fornecedor, indica o modelo, guarda a chave e testa a ligação. O teste pode ter custos. As chaves ficam no Gestor de Credenciais do Windows. Introduz novamente as chaves de versões anteriores. A IA pode receber texto, o nome da aplicação ativa e esclarecimentos. O áudio permanece local.
 
-~~~powershell
-git clone https://github.com/Zmidz13/AdvancedVoiceControl.git
-cd AdvancedVoiceControl
-cargo build --release
-cargo run -p avc-desktop
-~~~
+A navegação em inglês e espanhol é parcial. O histórico dura uma sessão. Ainda não há interpretação de capturas de ecrã, escrita livre, scripts do utilizador ou atualização automática. Algumas ações apenas confirmam o envio do comando.
 
-Na primeira execução, a aplicação cria a configuração e as pastas de dados do utilizador. É necessário obter um modelo Whisper compatível em formato GGML; o modelo predefinido é ggml-small.bin.
+[Definições](docs/images/settings.png) · [Testes e limites](docs/qa.md) · [Arquitetura](docs/architecture.md) · [Segurança](SECURITY.md) · [Contribuir](CONTRIBUTING.md) · [Roteiro](ROADMAP.md)
 
-## Fornecedor de IA opcional
-
-Copia .env.example para .env e configura a tua própria chave:
-
-~~~dotenv
-AVC_API_KEY=a-tua-chave
-AVC_API_BASE_URL=https://api.deepseek.com
-AVC_MODEL=deepseek-chat
-~~~
-
-Não publiques o ficheiro .env. O AVC funciona sem uma chave de API. A interpretação por IA só é ativada quando configurada explicitamente. O modelo recebe a transcrição e um esquema restrito de ações, nunca o áudio bruto.
-
-## Controlos de voz
-
-| Entrada | Comportamento |
-|---|---|
-| Manter **Ctrl direito** premido | Abrir o microfone e captar a fala |
-| Largar **Ctrl direito** | Fechar o microfone e transcrever |
-| Dizer **«para»** | Pedir o cancelamento da tarefa atual |
-| Escrever um comando | Usar o mesmo motor sem gravação de áudio |
-
-Ctrl esquerdo não ativa o push-to-talk.
-
-## Definições da aplicação
-
-A página **Definições** permite escolher o microfone, o idioma de reconhecimento, o número de threads, o fornecedor/modelo de IA, o navegador predefinido, o limite de ações e o arranque minimizado. A lista de microfones pode ser atualizada sem reiniciar.
-
-As alterações são guardadas em `%LOCALAPPDATA%\AdvancedVoiceControl\config\settings.toml`. Como o motor de áudio e o fornecedor são inicializados no arranque, fecha e volta a abrir a aplicação depois de guardar.
-
-A chave API permanece no ficheiro `.env` e nunca é apresentada na interface. As variáveis `AVC_MODEL` e `AVC_API_BASE_URL`, quando definidas no ambiente, têm prioridade sobre os campos correspondentes das definições.
-
-## Segurança
-
-A saída do modelo é tratada como entrada não fidedigna. O modelo não pode executar comandos arbitrários, PowerShell ou aceder diretamente ao sistema de ficheiros. Cada ação passa por validação, limites de execução e política de confirmação. Ações não suportadas ou ambíguas falham de forma explícita.
-
-Consulta o [modelo de segurança](docs/security-model.md), a [arquitetura](docs/architecture.md) e o [roteiro](ROADMAP.md).
-
-## Desenvolvimento
-
-~~~powershell
-cargo fmt --all -- --check
-cargo clippy --workspace --all-targets --all-features -- -D warnings
-cargo test --workspace --all-features
-~~~
-
-## Licença
-
-Apache-2.0. Contribuições são bem-vindas. Lê o [guia de contribuição](CONTRIBUTING.md), o [código de conduta](CODE_OF_CONDUCT.md) e a [política de segurança](SECURITY.md).
+Licença à escolha entre [MIT](LICENSE-MIT) e [Apache-2.0](LICENSE-APACHE).

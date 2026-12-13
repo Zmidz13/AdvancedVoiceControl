@@ -5,7 +5,7 @@ AdvancedVoiceControl is a native Rust application organised around explicit boun
 ## Data flow
 
 1. A text command or push-to-talk utterance enters the input layer.
-2. Audio is captured only during the configured push-to-talk interval.
+2. Audio is captured during the configured push-to-talk interval or a manual level test.
 3. Local speech recognition converts the recording to text.
 4. The local parser handles deterministic commands without network access.
 5. An optional provider interprets only unresolved requests and returns a typed action plan.
@@ -34,3 +34,9 @@ AdvancedVoiceControl is a native Rust application organised around explicit boun
 ## Extension points
 
 Provider adapters implement a narrow intent-provider interface. Platform adapters implement the action-executor interface. Future plugins will declare a manifest, requested capabilities and typed input/output schemas. Plugins will not inherit unrestricted access to the host process.
+
+## Runtime
+
+The dispatcher receives keyboard, capture, transcript and UI events. A separate Whisper worker checks a generation counter to abort stale recordings. The planner and cancellable HTTP future share the engine token. A pending action keeps its original foreground context for up to 60 seconds. Clarification state is separate and session-local. A fresh local command supersedes a pending question.
+
+The primary-monitor grid lives in a non-activating egui viewport. Only direct commands can request a cell. The executor uses a fixed helper for named tabs, with a window handle guard and post-action selection or tab-count checks. Some keyboard actions remain unverified. A general observe-plan-act loop is future work.

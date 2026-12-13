@@ -16,7 +16,11 @@ The local parser is intentionally conservative. It handles common, unambiguous c
 | Browser | vai para o separador 3 | Select a numbered tab |
 | Scrolling | rola para baixo | Scroll the active window |
 | Cancellation | para | Cancel the active plan |
-| Typing | escreve olá | Type into the focused control (confirmation and sanitisation rules apply) |
+| Browser | vai ao ChatGPT | Select one accessible matching tab |
+| Browser | fecha o separador do X | Ask before closing one matching tab |
+| Grid | mostra a grelha | Show nine cells for up to 30 seconds |
+| Grid | clica no número 3 | Click the cell centre if the foreground window still owns it |
+| Appearance | ativa o modo escuro | Change Windows light-theme preferences, which may require signing in again |
 
 English and Spanish aliases are being added in parallel. Local commands should remain deterministic and should not require an API key.
 

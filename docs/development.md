@@ -16,7 +16,7 @@ cargo run -p avc-desktop
 
 ## Local configuration
 
-The application stores settings, models and logs in the user's local application-data directory. .env is intended only for local development. Do not commit machine-specific settings or credentials.
+The application stores settings, models and logs in the user's local application-data directory. The desktop uses Windows Credential Manager. Do not commit machine-specific settings or credentials.
 
 ## Test philosophy
 

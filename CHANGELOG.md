@@ -4,6 +4,16 @@ All notable changes to AdvancedVoiceControl are documented here.
 
 ## [Unreleased]
 
+## [0.1.0-alpha.2] - 2026-12-13
+
+- Added per-user Windows Setup, portable ZIP and SHA-256 checksums.
+- Added resumable, hash-checked Whisper downloads, microphone meter, configurable shortcuts and F12 stop.
+- Moved desktop API credentials to Windows Credential Manager. Re-enter old keys in Settings.
+- Added provider presets, local connection checks, optional Windows speech and follow-up controls.
+- Added a floating response window, a 3×3 grid, guarded named tab operations and Windows theme preferences.
+- Fixed accidental active-tab fallback for the X command. Cancellation interrupts transcription, HTTP planning and controlled automation helpers.
+- Added a dark palette, partial English and Spanish navigation and a choice of MIT or Apache-2.0.
+
 ## [0.1.0-alpha.1] - 2026-12-13
 
 ### Added

@@ -11,6 +11,7 @@ jobs:
   quality:
     name: Format, lint and tests
     runs-on: windows-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Install stable Rust
@@ -19,8 +20,8 @@ jobs:
           components: rustfmt, clippy
       - name: Install LLVM and Clang
         run: choco install llvm --yes --no-progress
-      - name: Install CMake
-        uses: lukka/get-cmake@latest
+      - name: Check CMake
+        run: cmake --version
       - name: Cache Cargo
         uses: Swatinem/rust-cache@v2
       - name: Check formatting
@@ -30,4 +31,4 @@ jobs:
       - name: Run tests
         run: cargo test --workspace --all-features
       - name: Build desktop release
-        run: cargo build --release -p avc-desktop
+        run: cargo build --release --locked -p avc-desktop
