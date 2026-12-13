@@ -6,6 +6,12 @@ const DEFAULT_CONFIG: &str = include_str!("../../../config/default.toml");
 
 #[derive(Clone, Debug)]
 pub struct AppSettings {
+    pub favorites: Vec<String>,
+    pub aliases: std::collections::BTreeMap<String, String>,
+    pub corner: u8,
+    pub seconds: u8,
+    pub feedback: bool,
+    pub vision: bool,
     pub ptt: String,
     pub emergency: String,
     pub speech_model: String,
@@ -14,6 +20,13 @@ pub struct AppSettings {
     pub speak: bool,
     pub clarify: bool,
     pub locale: String,
+    pub wake: bool,
+    pub phrase: String,
+    pub sensitivity: u8,
+    pub accent: String,
+    pub motion: bool,
+    pub history: bool,
+    pub suggestions: bool,
     pub start_minimized: bool,
     pub input_device: String,
     pub speech_language: String,
@@ -28,6 +41,12 @@ pub struct AppSettings {
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
+            favorites: Vec::new(),
+            aliases: Default::default(),
+            corner: 0,
+            seconds: 2,
+            feedback: true,
+            vision: false,
             ptt: "RightCtrl".into(),
             emergency: "F12".into(),
             speech_model: "ggml-small.bin".into(),
@@ -36,12 +55,19 @@ impl Default for AppSettings {
             speak: false,
             clarify: true,
             locale: "pt-PT".into(),
+            wake: false,
+            phrase: "Olá Atlas".into(),
+            sensitivity: 55,
+            accent: "blue".into(),
+            motion: true,
+            history: true,
+            suggestions: true,
             start_minimized: false,
             input_device: String::new(),
             speech_language: "pt".into(),
             speech_threads: 6,
             ai_enabled: false,
-            ai_model: "deepseek-chat".into(),
+            ai_model: "deepseek-flash".into(),
             ai_base_url: "https://api.deepseek.com".into(),
             default_browser: "brave".into(),
             max_actions: 12,
@@ -65,6 +91,26 @@ impl AppSettings {
     fn from_document(document: &Value) -> Self {
         let defaults = Self::default();
         Self {
+            favorites: read_value(document, "ui", "favorites")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|v| v.as_str().map(str::to_owned))
+                .collect(),
+            aliases: read_value(document, "commands", "aliases")
+                .and_then(Value::as_table)
+                .into_iter()
+                .flatten()
+                .filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_owned())))
+                .collect(),
+            corner: read_integer(document, "ui", "corner")
+                .unwrap_or(0)
+                .clamp(0, 3) as u8,
+            seconds: read_integer(document, "ui", "seconds")
+                .unwrap_or(2)
+                .clamp(1, 8) as u8,
+            feedback: read_bool(document, "ui", "feedback").unwrap_or(true),
+            vision: read_bool(document, "ai", "vision").unwrap_or(false),
             ptt: read_string(document, "audio", "push_to_talk_key").unwrap_or(defaults.ptt),
             emergency: read_string(document, "audio", "emergency").unwrap_or(defaults.emergency),
             speech_model: read_string(document, "speech", "model").unwrap_or(defaults.speech_model),
@@ -74,6 +120,15 @@ impl AppSettings {
             speak: read_bool(document, "ai", "speak").unwrap_or(defaults.speak),
             clarify: read_bool(document, "ai", "clarify").unwrap_or(defaults.clarify),
             locale: read_string(document, "ui", "locale").unwrap_or(defaults.locale),
+            wake: read_bool(document, "audio", "wake").unwrap_or(defaults.wake),
+            phrase: read_string(document, "audio", "phrase").unwrap_or(defaults.phrase),
+            sensitivity: read_integer(document, "audio", "sensitivity")
+                .unwrap_or(55)
+                .clamp(1, 100) as u8,
+            accent: read_string(document, "ui", "accent").unwrap_or(defaults.accent),
+            motion: read_bool(document, "ui", "motion").unwrap_or(defaults.motion),
+            history: read_bool(document, "ui", "history").unwrap_or(defaults.history),
+            suggestions: read_bool(document, "ui", "suggestions").unwrap_or(defaults.suggestions),
             start_minimized: read_bool(document, "app", "start_minimized")
                 .unwrap_or(defaults.start_minimized),
             input_device: read_string(document, "audio", "input_device")
@@ -195,6 +250,70 @@ impl AppSettings {
             "locale",
             Value::String(self.locale.clone()),
         )?;
+        set_value(&mut document, "audio", "wake", Value::Boolean(self.wake))?;
+        set_value(
+            &mut document,
+            "audio",
+            "phrase",
+            Value::String(self.phrase.clone()),
+        )?;
+        set_value(
+            &mut document,
+            "audio",
+            "sensitivity",
+            Value::Integer(self.sensitivity as i64),
+        )?;
+        set_value(
+            &mut document,
+            "ui",
+            "accent",
+            Value::String(self.accent.clone()),
+        )?;
+        set_value(&mut document, "ui", "motion", Value::Boolean(self.motion))?;
+        set_value(&mut document, "ui", "history", Value::Boolean(self.history))?;
+        set_value(
+            &mut document,
+            "ui",
+            "suggestions",
+            Value::Boolean(self.suggestions),
+        )?;
+        set_value(
+            &mut document,
+            "ui",
+            "favorites",
+            Value::Array(self.favorites.iter().cloned().map(Value::String).collect()),
+        )?;
+        set_value(
+            &mut document,
+            "commands",
+            "aliases",
+            Value::Table(
+                self.aliases
+                    .iter()
+                    .filter(|(_, v)| !v.trim().is_empty())
+                    .map(|(k, v)| (k.clone(), Value::String(v.trim().to_owned())))
+                    .collect(),
+            ),
+        )?;
+        set_value(
+            &mut document,
+            "ui",
+            "corner",
+            Value::Integer(self.corner.into()),
+        )?;
+        set_value(
+            &mut document,
+            "ui",
+            "seconds",
+            Value::Integer(self.seconds.into()),
+        )?;
+        set_value(
+            &mut document,
+            "ui",
+            "feedback",
+            Value::Boolean(self.feedback),
+        )?;
+        set_value(&mut document, "ai", "vision", Value::Boolean(self.vision))?;
         let serialized = toml::to_string_pretty(&document)
             .map_err(|error| format!("Não foi possível serializar as definições: {error}"))?;
         let parent = path
@@ -234,9 +353,45 @@ impl AppSettings {
         Ok(())
     }
 
+    pub fn valid_aliases(&self) -> bool {
+        let mut used = std::collections::HashSet::new();
+        self.aliases.iter().all(|(source, alias)| {
+            if alias.trim().is_empty() {
+                return true;
+            }
+            let key = avc_core::normalize_command(alias);
+            let name = key.trim_end_matches('.');
+            name.chars().count() >= 3
+                && name.len() <= 120
+                && source != "Para"
+                && crate::i18n::examples("pt-PT").any(|(_, s)| s == source)
+                && !matches!(
+                    name,
+                    "sim"
+                        | "nao"
+                        | "yes"
+                        | "confirmo"
+                        | "oui"
+                        | "non"
+                        | "nein"
+                        | "mostra a grelha"
+                        | "mostrar grelha"
+                        | "show grid"
+                        | "mostrar cuadricula"
+                )
+                && avc_core::parse_local(crate::i18n::canonical(name)).is_none()
+                && used.insert(name.to_owned())
+        })
+    }
     fn validate(&self) -> Result<(), String> {
+        if self.wake && !crate::activation::valid(&self.phrase) {
+            return Err("Escolhe uma frase de ativação com 3 a 60 caracteres.".into());
+        }
         if !avc_speech::valid_pair(&self.ptt, &self.emergency) {
             return Err("Atalhos inválidos ou em conflito.".into());
+        }
+        if !self.valid_aliases() {
+            return Err("Esta frase já está reservada.".into());
         }
         if self.ai_enabled {
             if self.ai_model.trim().is_empty() {
@@ -307,6 +462,13 @@ mod tests {
         let path = std::env::temp_dir().join(format!("avc-settings-{}.toml", std::process::id()));
         let settings = AppSettings {
             start_minimized: true,
+            favorites: vec!["Silencia".into()],
+            aliases: [("Silencia".into(), "quiet please".into())].into(),
+            wake: true,
+            phrase: "Hey Orbit".into(),
+            sensitivity: 78,
+            accent: "violet".into(),
+            history: false,
             dark: true,
             ptt: "Ctrl+F8".into(),
             emergency: "F9".into(),
@@ -337,6 +499,12 @@ mod tests {
         assert!(loaded.dark && loaded.speak && !loaded.clarify);
         assert_eq!(loaded.ptt, "Ctrl+F8");
         assert_eq!(loaded.emergency, "F9");
+        assert!(loaded.wake && !loaded.history);
+        assert_eq!(loaded.phrase, "Hey Orbit");
+        assert_eq!(loaded.sensitivity, 78);
+        assert_eq!(loaded.accent, "violet");
+        assert_eq!(loaded.aliases, settings.aliases);
+        assert_eq!(loaded.favorites, settings.favorites);
         assert!(loaded.start_minimized);
         assert_eq!(loaded.input_device, "Microphone test");
         assert_eq!(loaded.speech_language, "en");
@@ -370,5 +538,14 @@ mod tests {
             };
             assert!(settings.validate().is_err());
         }
+    }
+}
+
+#[test]
+fn shortcuts_cannot_redefine_stop_or_confirmation() {
+    for phrase in ["PARA!", "Sim", "yes", "Aumenta o volume", "stop"] {
+        let mut settings = AppSettings::default();
+        settings.aliases.insert("Silencia".into(), phrase.into());
+        assert!(!settings.valid_aliases());
     }
 }

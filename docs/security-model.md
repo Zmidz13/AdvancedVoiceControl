@@ -24,11 +24,11 @@ Actions are classified by risk. Read-only and reversible actions may run directl
 
 ### Microphone lifecycle
 
-Push-to-talk is edge-triggered. Capture runs while the configured shortcut is held or during a five-second microphone test. No wake-word or always-listening mode is enabled by default. Audio is not persisted unless a future explicit opt-in feature is added.
+Push-to-talk is edge-triggered. Capture runs while the configured shortcut is held, during a five-second microphone test, or continuously with explicit wake phrase opt-in. No wake-word or always-listening mode is enabled by default. Audio is not persisted unless a future explicit opt-in feature is added.
 
 ### Network and secrets
 
-AI networking is disabled until the user configures a provider. TLS is required for remote provider requests. The desktop stores keys in Windows Credential Manager. Do not commit credentials. Remote control is disabled by default and will bind to loopback unless the user explicitly pairs a LAN device.
+Opening the AI settings can contact the selected preset to list models. Inference requires activation or a manual connection test. See [visual consent](providers.md) for the separate one-image permission. TLS is required for remote provider requests. The desktop stores keys in Windows Credential Manager. Do not commit credentials. Remote control is disabled by default and will bind to loopback unless the user explicitly pairs a LAN device.
 
 ### Cancellation
 

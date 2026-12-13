@@ -14,7 +14,7 @@ Thanks for considering a contribution. AVC is early-stage software: small, teste
 - Windows 10/11 x64
 - Rust stable (edition 2024)
 - Visual Studio Build Tools with MSVC C++ and Windows SDK
-- CMake
+- CMake, LLVM with libclang, PowerShell 7
 
 ~~~powershell
 cargo fmt --all
@@ -22,6 +22,15 @@ cargo test --workspace
 cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo run -p avc-desktop
 ~~~
+
+## First contributions
+
+Run **./scripts/check.ps1 -Offline** after dependencies are cached. Add **-Release** for a local build. The default tests require neither cloud credentials nor a microphone. Include your results and any skipped checks in the PR.
+
+- Translate one command in apps/desktop/src/locales/commands.tsv. Preserve the category, Portuguese source, English and Spanish columns. Use literal tabs and UTF-8. Interface labels live in interface.tsv. Check long labels at 125% scaling.
+- French and German packs live in languages/. Include translation changes separately so a maintainer can pin the published revision and SHA-256 in i18n.rs. Never disable verification to make a test pass.
+- Add a redacted provider catalogue fixture in crates/avc-provider/src/openai_compatible.rs. Cover unknown, text and image inputs using the local tests.
+- Test keyboard navigation or wake phrase detection with synthetic input. Report locale, device class and expected versus actual behaviour without uploading recordings.
 
 ## Pull requests
 

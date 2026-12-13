@@ -15,13 +15,13 @@ foreach ($encoding in [Text.Encoding]::ASCII,[Text.Encoding]::Unicode) {
         throw 'Personal build path found'
     }
 }
-New-Item -ItemType Directory -Force dist/alpha2,dist/portable2 | Out-Null
-Copy-Item $exe dist/portable2/AdvancedVoiceControl.exe
-Copy-Item LICENSE,LICENSE-MIT,LICENSE-APACHE,README.md,README.pt-PT.md,CHANGELOG.md dist/portable2
-Compress-Archive -Path 'dist/portable2/*' -DestinationPath 'dist/alpha2/AdvancedVoiceControl-0.1.0-alpha.2-Portable-x64.zip' -Force
+New-Item -ItemType Directory -Force dist/alpha3,dist/portable3 | Out-Null
+Copy-Item $exe dist/portable3/AdvancedVoiceControl.exe
+Copy-Item LICENSE,LICENSE-MIT,LICENSE-APACHE,README.md,README.pt-PT.md,CHANGELOG.md dist/portable3
+Compress-Archive -Path 'dist/portable3/*' -DestinationPath 'dist/alpha3/AdvancedVoiceControl-0.1.0-alpha.3-Portable-x64.zip' -Force
 & $Compiler /Qp scripts/setup.iss
 if ($LASTEXITCODE) { throw 'Setup build failed' }
-Get-ChildItem dist/alpha2 -File | Where-Object Extension -In '.zip','.exe' |
+Get-ChildItem dist/alpha3 -File | Where-Object Extension -In '.zip','.exe' |
     Get-FileHash -Algorithm SHA256 | ForEach-Object {
         "$($_.Hash.ToLowerInvariant())  $([IO.Path]::GetFileName($_.Path))"
-    } | Set-Content dist/alpha2/SHA256SUMS.txt -Encoding ascii
+    } | Set-Content dist/alpha3/SHA256SUMS.txt -Encoding ascii

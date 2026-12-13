@@ -93,6 +93,10 @@ impl CaptureSession {
         })
     }
 
+    pub fn take_audio(&self) -> Vec<f32> {
+        let data = std::mem::take(&mut *self.samples.lock());
+        resample_linear(&data, self.source_rate, 16_000)
+    }
     pub fn peak(&self) -> f32 {
         self.samples
             .lock()

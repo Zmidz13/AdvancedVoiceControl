@@ -1,0 +1,162 @@
+Visão geral	Overview	Resumen
+Atividade	Activity	Actividad
+Definições	Settings	Ajustes
+A tua voz, sob controlo.	Voice control	Control por voz
+Uma forma simples e capaz de controlar o teu computador.	Control your computer by voice.	Controla tu ordenador con la voz.
+Modo escuro	Dark mode	Modo oscuro
+Guardar definições	Save settings	Guardar ajustes
+Escreve um comando…	Enter a command…	Escribe un comando…
+Enviar	Send	Enviar
+Parar	Stop	Parar
+ATIVIDADE RECENTE	RECENT ACTIVITY	ACTIVIDAD RECIENTE
+AÇÕES RÁPIDAS	QUICK ACTIONS	ACCIONES RÁPIDAS
+ÁREA DE TRABALHO	WORKSPACE	ESPACIO DE TRABAJO
+Pronto quando precisares.	Ready when you are.	Listo cuando quieras.
+Histórico de execução	Task history	Historial de tareas
+ENTRADA DE VOZ	VOICE INPUT	ENTRADA DE VOZ
+INTELIGÊNCIA ARTIFICIAL	ARTIFICIAL INTELLIGENCE	INTELIGENCIA ARTIFICIAL
+PRIVACIDADE	PRIVACY	PRIVACIDAD
+COMPORTAMENTO	BEHAVIOR	COMPORTAMIENTO
+Assistente	Assistant	Asistente
+Comandos	Commands	Comandos
+Idioma da interface	Interface language	Idioma de la interfaz
+Voz e atalhos	Voice & shortcuts	Voz y atajos
+Modelos	Models	Modelos
+Preferências	Preferences	Preferencias
+Pronto para ouvir	Ready to listen	Listo para escuchar
+A ouvir…	Listening…	Escuchando…
+Escreve um pedido	Type a request	Escribe una petición
+Mantém premido para falar	Hold to talk	Mantén pulsado para hablar
+Larga o atalho para enviar	Release to send	Suelta para enviar
+Configurar voz	Set up voice	Configurar voz
+Ctrl direito	Right Ctrl	Ctrl derecho
+Desativado	Disabled	Desactivado
+Microfone	Microphone	Micrófono
+Em espera	Standby	En espera
+Ativo	Active	Activo
+A iniciar…	Starting…	Iniciando…
+Paragem de emergência	Emergency stop	Parada de emergencia
+No dispositivo	On device	En el dispositivo
+IA configurada	AI configured	IA configurada
+Sem telemetria	No telemetry	Sin telemetría
+Último pedido	Last request	Última petición
+Resultado	Result	Resultado
+Experimenta um comando	Try a command	Prueba un comando
+Ver todos	View all	Ver todos
+Atividade recente	Recent activity	Actividad reciente
+Nesta sessão	This session	Esta sesión
+Limpar histórico	Clear history	Borrar historial
+Ainda não há atividade.	No activity yet.	Todavía no hay actividad.
+Pesquisar comandos…	Search commands…	Buscar comandos…
+Escolhe um exemplo para o rever antes de enviar.	Choose an example to review it before sending.	Elige un ejemplo para revisarlo antes de enviarlo.
+Nenhum comando encontrado.	No matching commands.	No se encontraron comandos.
+Usar exemplo	Use example	Usar ejemplo
+Som	Sound	Sonido
+Aplicações	Apps	Aplicaciones
+Navegador	Browser	Navegador
+Sistema	System	Sistema
+Falar	Talk	Hablar
+Parar tudo	Stop all	Detener todo
+Premir para falar	Push to talk	Pulsar para hablar
+Exemplos · RightCtrl, F8, Ctrl+Shift+K, Alt+Space. Evita atalhos de outras aplicações.	Try RightCtrl, F8 or Ctrl+Shift+K. Avoid shortcuts used by other apps.	Prueba RightCtrl, F8 o Ctrl+Shift+K. Evita atajos de otras aplicaciones.
+Atalhos em conflito ou inválidos	Invalid or conflicting shortcuts	Atajos no válidos o en conflicto
+Predefinição do Windows	Windows default	Predeterminado de Windows
+Atualizar	Refresh	Actualizar
+Idioma de reconhecimento	Speech language	Idioma de reconocimiento
+Inglês	English	Inglés
+Espanhol	Spanish	Español
+Deteção automática	Auto-detect	Detección automática
+Threads de processamento	CPU threads	Hilos de CPU
+Nível do microfone	Microphone level	Nivel del micrófono
+Terminar teste	End test	Finalizar prueba
+Testar microfone · 5 segundos	Test microphone · 5 seconds	Probar micrófono · 5 segundos
+Whisper local	Local Whisper	Whisper local
+Tiny usa menos memória. Small privilegia a precisão. Depois da instalação funciona sem Internet.	Tiny uses less memory. Small prioritises accuracy. Both work offline once installed.	Tiny usa menos memoria. Small prioriza la precisión. Ambos funcionan sin conexión tras la instalación.
+Instalado	Installed	Instalado
+Retomar	Resume	Reanudar
+Transferir	Download	Descargar
+Pausar transferência	Pause download	Pausar descarga
+Ativar interpretação por IA	Enable AI interpretation	Activar interpretación con IA
+Ler respostas informativas com a voz do Windows	Read replies aloud using Windows speech	Leer respuestas con la voz de Windows
+Pedir esclarecimentos se houver dúvidas	Ask for clarification when needed	Pedir aclaraciones cuando sea necesario
+Serviços remotos recebem o texto e a aplicação ativa e podem ter custos. Modelos sugeridos sujeitos a disponibilidade.	Remote services receive text and the active app name and may charge you. Model availability varies.	Los servicios remotos reciben texto y el nombre de la aplicación activa y pueden tener costes. Los modelos disponibles varían.
+Modelo · indica o identificador disponível no serviço	Model · enter the ID available from your provider	Modelo · indica el identificador de tu proveedor
+Endereço do fornecedor	Provider URL	Dirección del proveedor
+A chave é guardada no Windows para este endereço. O teste envia uma frase curta e pode ter custos.	Windows stores your key for this URL. A connection test sends a short prompt and may cost money.	Windows guarda la clave para esta dirección. La prueba envía una frase breve y puede tener costes.
+Nova chave API	New API key	Nueva clave API
+Guardar chave	Save key	Guardar clave
+Remover chave	Remove key	Eliminar clave
+Testar ligação	Test connection	Probar conexión
+Navegador predefinido	Default browser	Navegador predeterminado
+Limite de ações por pedido	Action limit per request	Límite de acciones por petición
+Iniciar minimizado	Start minimised	Iniciar minimizado
+A confirmação de ações sensíveis permanece sempre ativa.	Sensitive actions always require confirmation.	Las acciones sensibles siempre requieren confirmación.
+Pesquisa externa: desativada	External search tools disabled	Búsqueda externa desactivada
+Telemetria: desativada	Telemetry disabled	Telemetría desactivada
+Retenção de áudio: desativada	Audio retention disabled	Retención de audio desactivada
+Controlo remoto: desativado por predefinição	Remote control disabled by default	Control remoto desactivado por defecto
+Existem alterações por guardar.	Unsaved changes.	Cambios sin guardar.
+As alterações entram em vigor no próximo arranque.	Restart to apply engine changes.	Reinicia para aplicar los cambios del motor.
+Definições guardadas. Fecha e volta a abrir a aplicação para aplicar as alterações.	Settings saved. Restart the app to apply engine changes.	Ajustes guardados. Reinicia la aplicación para aplicar los cambios del motor.
+Erro	Error	Error
+Confirmação	Confirmation	Confirmación
+Pergunta	Question	Pregunta
+Confirmar ação	Confirm action	Confirmar acción
+Fechar	Close	Cerrar
+Grelha	Grid	Cuadrícula
+Cancelado	Cancelled	Cancelado
+Pronto	Ready	Listo
+A transcrever…	Transcribing…	Transcribiendo…
+Ação não concluída	Action incomplete	Acción incompleta
+À espera da tua resposta	Waiting for your reply	Esperando tu respuesta
+À espera de confirmação	Waiting for confirmation	Esperando confirmación
+Modelo Whisper local carregado.	Local Whisper model loaded.	Modelo local de Whisper cargado.
+Comandos por texto disponíveis	Text commands available	Comandos de texto disponibles
+Comando	Command	Comando
+O pedido foi cancelado.	Request cancelled.	Petición cancelada.
+Nenhum comando local correspondeu ao pedido e não há fornecedor de IA configurado.	No local match. Try an example from Commands or configure an AI provider.	Sin coincidencias locales. Prueba un ejemplo de Comandos o configura un proveedor de IA.
+Volume do sistema aumentado.	System volume increased.	Volumen del sistema aumentado.
+Volume do sistema reduzido.	System volume decreased.	Volumen del sistema reducido.
+Estado de silêncio do sistema alternado.	Mute toggled.	Silencio alternado.
+Chave guardada.	Key saved.	Clave guardada.
+Chave removida. Reinicia para desligar a sessão.	Key removed. Restart to end the session.	Clave eliminada. Reinicia para cerrar la sesión.
+Ligação validada. Nenhuma ação executada.	Connected. No action was run.	Conexión validada. No se ejecutó ninguna acción.
+Transferência em pausa.	Download paused.	Descarga en pausa.
+Modelo verificado. Guarda a escolha e reinicia a aplicação.	Model verified. Save your selection and restart.	Modelo verificado. Guarda la selección y reinicia.
+Falha na ligação. Verifica a rede e tenta novamente.	Connection failed. Check your network and try again.	Error de conexión. Comprueba la red e inténtalo de nuevo.
+Erro na transferência.	Download failed.	Error de descarga.
+Não foi possível identificar a janela ativa.	Could not identify the active window.	No se pudo identificar la ventana activa.
+Diz «mostra a grelha» primeiro.	Say “show grid” first.	Di «mostrar cuadrícula» primero.
+Atalhos inválidos ou em conflito.	Invalid or conflicting shortcuts.	Atajos no válidos o en conflicto.
+Ativação por voz	Voice activation	Activación por voz
+Frase de ativação	Wake phrase	Frase de activación
+Sensibilidade	Sensitivity	Sensibilidad
+Escuta local contínua ao iniciar	Listen locally on startup	Escucha local continua al iniciar
+O microfone fica aberto. Diz a frase e o pedido sem pausa. Só o pedido após a frase pode seguir para a IA. Usa a tecla de emergência para desligar.	The microphone stays open. Say the phrase and command together. Only the command after the phrase can reach AI. Use the emergency key to stop.	El micrófono permanece abierto. Di la frase y el comando juntos. Solo el comando tras la frase puede llegar a la IA. Usa la tecla de emergencia para detenerlo.
+Desligar escuta	Stop listening	Desactivar escucha
+Retomar escuta	Resume listening	Reanudar escucha
+À espera da frase	Listening for phrase	Esperando la frase
+Diz	Say	Di
+Cor de destaque	Accent colour	Color de acento
+Azul	Blue	Azul
+Violeta	Violet	Violeta
+Verde	Green	Verde
+Animar a onda sonora	Animate waveform	Animar la onda de sonido
+Mostrar sugestões	Show suggestions	Mostrar sugerencias
+Manter histórico nesta sessão	Keep session history	Guardar historial de sesión
+Idiomas	Languages	Idiomas
+Pacotes de idioma	Language packs	Paquetes de idioma
+Escolhe uma frase de ativação com 3 a 60 caracteres.	Choose a wake phrase of 3 to 60 characters.	Elige una frase de activación de 3 a 60 caracteres.
+Pronto para usar	Ready to use	Listo para usar
+Atalhos	Shortcuts	Atajos
+Só texto	Text only	Solo texto
+Ações	Actions	Acciones
+O microfone está aberto	Microphone is on	Micrófono activo
+Sem modelo de voz	No speech model	Sin modelo de voz
+Instala um modelo para começar a falar.	Install a model to start speaking.	Instala un modelo para empezar a hablar.
+O histórico está desativado.	Session history is off.	El historial está desactivado.
+Voz	Voice	Voz
+Local	Local	Local
+Aparência	Appearance	Apariencia
+Usa o mesmo modelo Whisper para todos os idiomas.	One Whisper model works across all languages.	Un modelo de Whisper sirve para todos los idiomas.
+Transferência falhou.	Download failed.	Descarga fallida.

@@ -1,7 +1,7 @@
 [Setup]
 AppId=AdvancedVoiceControl
 AppName=AdvancedVoiceControl
-AppVersion=0.1.0-alpha.2
+AppVersion=0.1.0-alpha.3
 AppPublisher=AdvancedVoiceControl contributors
 AppPublisherURL=https://github.com/Zmidz13/AdvancedVoiceControl
 DefaultDirName={localappdata}\Programs\AdvancedVoiceControl
@@ -12,8 +12,8 @@ MinVersion=10.0
 WizardStyle=modern
 SetupIconFile=..\assets\brand\favicon.ico
 UninstallDisplayIcon={app}\AdvancedVoiceControl.exe
-OutputDir=..\dist\alpha2
-OutputBaseFilename=AdvancedVoiceControl-0.1.0-alpha.2-Setup-x64
+OutputDir=..\dist\alpha3
+OutputBaseFilename=AdvancedVoiceControl-0.1.0-alpha.3-Setup-x64
 Compression=lzma2
 SolidCompression=yes
 DisableProgramGroupPage=yes
@@ -32,7 +32,7 @@ pt.Runtime=Instala primeiro o Microsoft Visual C++ Redistributable x64. Abrir a 
 en.Runtime=Microsoft Visual C++ Redistributable x64 is required. Open the Microsoft download?
 es.Runtime=Se requiere Microsoft Visual C++ Redistributable x64. ¿Abrir la descarga de Microsoft?
 [Files]
-Source: "..\dist\portable2\*"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\portable3\*"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
 Name: "{userprograms}\AdvancedVoiceControl"; Filename: "{app}\AdvancedVoiceControl.exe"
 Name: "{userdesktop}\AdvancedVoiceControl"; Filename: "{app}\AdvancedVoiceControl.exe"; Tasks: desktopicon

@@ -7,3 +7,5 @@ pub use capture::CaptureSession;
 pub use capture::list_input_devices;
 pub use ptt::{PttEvent, listen, valid_pair};
 pub use whisper::WhisperRecognizer;
+
+pub mod inesc;

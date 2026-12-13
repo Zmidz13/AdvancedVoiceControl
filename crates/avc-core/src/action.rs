@@ -127,6 +127,8 @@ impl Action {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct ActionPlan {
     #[serde(default)]
+    pub needs_screen: bool,
+    #[serde(default)]
     pub actions: Vec<Action>,
     #[serde(default)]
     pub target_application: Option<String>,
@@ -145,6 +147,14 @@ impl ActionPlan {
     }
 
     pub fn validate_shape(&self, max_actions: usize) -> Result<(), &'static str> {
+        if self.needs_screen {
+            return if self.actions.is_empty() && self.question.is_none() && self.response.is_none()
+            {
+                Ok(())
+            } else {
+                Err("O pedido de imagem deve ser isolado.")
+            };
+        }
         if self.question.is_some() && !self.actions.is_empty() {
             return Err("Uma pergunta não pode incluir ações.");
         }

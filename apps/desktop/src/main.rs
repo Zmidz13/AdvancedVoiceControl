@@ -1,6 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod activation;
 mod app;
+mod catalog;
+mod feedback;
 mod i18n;
 mod models;
 mod overlay;
@@ -8,6 +11,7 @@ mod runtime;
 mod settings;
 mod theme;
 mod vault;
+mod vision;
 
 use anyhow::Result;
 use std::{env, fs, path::PathBuf};

@@ -11,8 +11,8 @@ try {
         & cargo @args
         if ($LASTEXITCODE -ne 0) { throw "cargo $args failed ($LASTEXITCODE)" }
     }
-    Invoke-AvcCargo fmt --all -- --check
-    Invoke-AvcCargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+    Invoke-AvcCargo fmt --all '--' --check
+    Invoke-AvcCargo clippy --locked --workspace --all-targets --all-features '--' -D warnings
     Invoke-AvcCargo test --locked --workspace --all-features
     if ($Release) { Invoke-AvcCargo build --locked --release }
 } finally {

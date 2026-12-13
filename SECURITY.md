@@ -19,7 +19,7 @@ AVC can interact with a user's desktop. Treat it as privileged software:
 - Do not put provider keys in source files, screenshots, logs or issue reports.
 - AI output is untrusted. Only typed, allowlisted actions may reach an executor.
 - Destructive actions must require explicit user confirmation.
-- Microphone capture must stop when push-to-talk is released.
+- Push-to-talk capture ends on release. Continuous listening requires opt-in and must stop on emergency cancellation.
 - Audio retention and telemetry are opt-in only.
 
 ## Scope

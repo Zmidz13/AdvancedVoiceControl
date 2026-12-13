@@ -13,12 +13,12 @@ This roadmap describes intended work, not a promise that every item is already i
 - [x] Cancellation, action budgets and risk-based confirmation
 - [x] Persistent settings for microphone, language, threads, AI provider, browser and action budget
 - [ ] Desktop interface, logs and accessibility review
-- [x] Windows CI, tests, security policy and contributor docs
+- [x] Local Windows checks, tests, security policy and contributor docs
 
 ## 0.2 — Context-aware desktop agent
 
 - [ ] Foreground-window and accessibility-tree context
-- [ ] Screen capture with privacy-aware preview
+- [x] Active-window capture with privacy-aware preview
 - [ ] Extend the primary-display grid to multiple monitors and labelled controls
 - [ ] Goal checks after each UI action; application-scope preservation
 - [ ] Multi-turn task history and recovery across sessions

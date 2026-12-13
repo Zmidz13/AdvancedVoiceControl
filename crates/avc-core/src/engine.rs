@@ -19,6 +19,18 @@ pub struct ActionOutcome {
 }
 
 pub trait IntentProvider: Send + Sync {
+    fn vision_target(&self) -> Option<String> {
+        None
+    }
+    fn interpret_screen(
+        &self,
+        _text: &str,
+        _context: &ExecutionContext,
+        _png: &[u8],
+    ) -> Result<ActionPlan, String> {
+        Err("Visão indisponível.".into())
+    }
+
     fn interpret(&self, transcript: &str, context: &ExecutionContext)
     -> Result<ActionPlan, String>;
 }
@@ -48,6 +60,7 @@ pub enum EngineError {
 
 #[derive(Debug, Clone, Default)]
 pub struct RunReport {
+    pub unverified: bool,
     pub summaries: Vec<String>,
     pub needs_confirmation: Vec<usize>,
     pub question: Option<String>,
@@ -131,6 +144,7 @@ impl CommandEngine {
                 report.cancelled = true;
                 return Err(EngineError::Cancelled);
             }
+            report.unverified |= !outcome.verified;
             report.summaries.push(outcome.summary);
         }
         Ok(report)

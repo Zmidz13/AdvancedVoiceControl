@@ -20,6 +20,8 @@ use std::{
 #[derive(Debug)]
 pub enum UserCommand {
     Text(String),
+    HandsFree(bool),
+    VoicePreferences(Box<crate::settings::AppSettings>),
     Confirm,
     Dismiss,
     Stop,
@@ -27,10 +29,14 @@ pub enum UserCommand {
 
 #[derive(Debug, Clone)]
 pub enum UiEvent {
+    Preview(crate::vision::Request),
     Grid,
     Cell(u8),
     Status(String),
     Recording(bool),
+    Level(f32),
+    Completed(bool),
+    Listening(bool),
     Transcript(String),
     Activity(String),
     Response(String),
@@ -152,18 +158,32 @@ fn run_worker(command_rx: Receiver<UserCommand>, events: Sender<UiEvent>) {
         .and_then(toml::Value::as_integer)
         .unwrap_or(6) as i32;
 
-    let recognizer = match WhisperRecognizer::load(&model_path, language, threads) {
-        Ok(model) => {
-            let _ = events.send(UiEvent::ModelReady(true));
-            let _ = events.send(UiEvent::Activity("Modelo Whisper local carregado.".into()));
-            Some(Arc::new(model))
+    let mut inesc = None;
+    let recognizer = if model_name == avc_speech::inesc::MODEL {
+        match avc_speech::inesc::Portuguese::new(threads) {
+            Ok(model) => {
+                inesc = Some(model);
+                let _ = events.send(UiEvent::ModelReady(true));
+                let _ = events.send(UiEvent::Activity("INESC-ID · Português (Portugal)".into()));
+            }
+            Err(error) => {
+                let _ = events.send(UiEvent::Error(error.to_string()));
+            }
         }
-        Err(error) => {
-            let _ = events.send(UiEvent::ModelReady(false));
-            let _ = events.send(UiEvent::Activity(format!(
-                "Modelo Whisper não instalado: {error}"
-            )));
-            None
+        None
+    } else {
+        match WhisperRecognizer::load(&model_path, language, threads) {
+            Ok(model) => {
+                let _ = events.send(UiEvent::ModelReady(true));
+                let _ = events.send(UiEvent::Activity("Modelo Whisper local carregado.".into()));
+                Some(Arc::new(model))
+            }
+            Err(error) => {
+                let _ = events.send(UiEvent::ModelReady(false));
+                let _ = events.send(UiEvent::Activity("Sem modelo de voz".into()));
+                tracing::warn!("Whisper: {error}");
+                None
+            }
         }
     };
 
@@ -179,7 +199,7 @@ fn run_worker(command_rx: Receiver<UserCommand>, events: Sender<UiEvent>) {
     let ai_model = ai_settings
         .and_then(|value| value.get("model"))
         .and_then(toml::Value::as_str)
-        .unwrap_or("deepseek-chat");
+        .unwrap_or("deepseek-flash");
     let ai_max_tokens = ai_settings
         .and_then(|value| value.get("max_tokens"))
         .and_then(toml::Value::as_integer)
@@ -190,6 +210,10 @@ fn run_worker(command_rx: Receiver<UserCommand>, events: Sender<UiEvent>) {
         match crate::vault::client(ai_base_url, ai_model, ai_max_tokens).ok() {
             Some(mut client) => {
                 client.cancel = cancel.clone();
+                client.vision = ai_settings
+                    .and_then(|v| v.get("vision"))
+                    .and_then(toml::Value::as_bool)
+                    .unwrap_or(false);
                 let _ = events.send(UiEvent::Activity(
                     "Fornecedor de IA opcional ativado.".into(),
                 ));
@@ -250,28 +274,38 @@ fn run_worker(command_rx: Receiver<UserCommand>, events: Sender<UiEvent>) {
         .and_then(toml::Value::as_str)
         .unwrap_or("")
         .to_owned();
-    let settings = crate::settings::AppSettings::load(&config_path);
+    let mut settings = crate::settings::AppSettings::load(&config_path);
     let epoch = Arc::new(AtomicU64::new(0));
     let (ptt_tx, ptt_rx) = unbounded();
-    let enabled = settings.ptt_enabled && recognizer.is_some();
+    let model_loaded = recognizer.is_some() || inesc.is_some();
+    let enabled = settings.ptt_enabled && model_loaded;
+    let mut wake_supported = model_loaded && crate::activation::valid(&settings.phrase);
+    let hands_free = Arc::new(AtomicBool::new(settings.wake && wake_supported));
+    let sensitivity = Arc::new(std::sync::atomic::AtomicU8::new(settings.sensitivity));
     listen(
         input_device,
         enabled.then_some(settings.ptt.clone()),
         settings.emergency.clone(),
         epoch.clone(),
         ptt_tx,
+        hands_free.clone(),
+        sensitivity.clone(),
     );
-    let (tx, rx) = crossbeam_channel::bounded::<(Vec<f32>, u64)>(1);
+    let (tx, rx) = crossbeam_channel::bounded::<(Vec<f32>, u64, bool)>(1);
     let (result_tx, result_rx) = unbounded();
     let counter = epoch.clone();
     thread::spawn(move || {
-        while let Ok((samples, id)) = rx.recv() {
+        while let Ok((samples, id, ambient)) = rx.recv() {
             let stale = || counter.load(Ordering::Acquire) != id;
-            if !stale()
-                && let Some(model) = &recognizer
-            {
+            if stale() {
+                continue;
+            }
+            if let Some(model) = &mut inesc {
+                let result = model.transcribe(&samples, &stale);
+                let _ = result_tx.send((result, id, ambient));
+            } else if let Some(model) = &recognizer {
                 let result = model.interruptible(&samples, &stale);
-                let _ = result_tx.send((result, id));
+                let _ = result_tx.send((result, id, ambient));
             }
         }
     });
@@ -281,6 +315,8 @@ fn run_worker(command_rx: Receiver<UserCommand>, events: Sender<UiEvent>) {
         "Comandos por texto disponíveis".into()
     }));
     let stop = || {
+        hands_free.store(false, Ordering::Release);
+        let _ = events.send(UiEvent::Listening(false));
         epoch.fetch_add(1, Ordering::AcqRel);
         context.engine.cancel.cancel();
         context.pending.lock().take();
@@ -292,7 +328,20 @@ fn run_worker(command_rx: Receiver<UserCommand>, events: Sender<UiEvent>) {
     loop {
         select! {
             recv(command_rx) -> message => match message {
-                Ok(UserCommand::Text(text)) => if is_stop(&text){stop()}else{process_text(text, &context)},
+                Ok(UserCommand::VoicePreferences(next))=>{
+                    if next.wake!=settings.wake||next.phrase!=settings.phrase{
+                        stop();
+                        wake_supported=model_loaded&&crate::activation::valid(&next.phrase);
+                        hands_free.store(next.wake&&wake_supported,Ordering::Release);
+                        let _=events.send(UiEvent::Status("Pronto".into()));
+                    }
+                    sensitivity.store(next.sensitivity,Ordering::Release);
+                    settings = *next;
+                }
+                Ok(UserCommand::HandsFree(on))=>{
+                    if !on{stop()}else if wake_supported{hands_free.store(true,Ordering::Release);let _=events.send(UiEvent::Status("Pronto".into()));}
+                }
+                Ok(UserCommand::Text(text)) => if is_stop(&text){stop()}else{route(text,&settings,&context)},
                 Ok(UserCommand::Confirm) => {
                     let stored = context.pending.lock().take();
                     if let Some(stored) = stored
@@ -312,23 +361,35 @@ fn run_worker(command_rx: Receiver<UserCommand>, events: Sender<UiEvent>) {
                 Ok(UserCommand::Stop) => stop(),
                 Err(_) => break,
             },
-            recv(result_rx)->message=>if let Ok((result,id))=message&&epoch.load(Ordering::Acquire)==id{
+            recv(result_rx)->message=>if let Ok((result,id,ambient))=message&&epoch.load(Ordering::Acquire)==id{
+                if ambient{
+                    if hands_free.load(Ordering::Acquire)&&let Ok(raw)=result{
+                        if is_stop(&raw){stop()}
+                        else if let Some(text)=crate::activation::extract(&settings.phrase,&raw){
+                            if is_stop(text){stop()}else{route(text.to_owned(),&settings,&context)}
+                        }
+                    }
+                    continue;
+                }
                 match result{
                     Ok(text) if is_stop(&text)=>stop(),
-                    Ok(text)=>process_text(text,&context),
+                    Ok(text)=>route(text,&settings,&context),
                     Err(e)=>{let _=events.send(UiEvent::Error(e.to_string()));}
                 }
             },
             recv(ptt_rx) -> message => match message {
+                Ok(PttEvent::Level(level))=>{let _=events.send(UiEvent::Level(level));}
                 Ok(PttEvent::RecordingStarted) => {
                     let _ = events.send(UiEvent::Recording(true));
                     let _ = events.send(UiEvent::Status("A ouvir… larga o atalho para enviar".into()));
                 }
+                Ok(PttEvent::Listening(on))=>{let _=events.send(UiEvent::Listening(on));}
+                Ok(PttEvent::Ambient(samples,id))=>{if hands_free.load(Ordering::Acquire)&&id==epoch.load(Ordering::Acquire){let _=tx.try_send((samples,id,true));}}
                 Ok(PttEvent::Emergency)=>stop(),
                 Ok(PttEvent::RecordingStopped(samples,id))=>{
                     let _=events.send(UiEvent::Status("A transcrever…".into()));
                     let _=events.send(UiEvent::Recording(false));
-                    if tx.try_send((samples,id)).is_err(){let _=events.send(UiEvent::Error("Transcrição ocupada. Usa a tecla de emergência para interromper.".into()));}
+                    if tx.try_send((samples,id,false)).is_err(){let _=events.send(UiEvent::Error("Transcrição ocupada. Usa a tecla de emergência para interromper.".into()));}
                 }
                 Ok(PttEvent::Error(error)) => {
                     let _ = events.send(UiEvent::Recording(false));
@@ -341,12 +402,13 @@ fn run_worker(command_rx: Receiver<UserCommand>, events: Sender<UiEvent>) {
 }
 
 fn is_stop(text: &str) -> bool {
-    avc_core::parse_local(text).is_some_and(|p| p.actions == [avc_core::Action::Stop])
+    avc_core::parse_local(crate::i18n::canonical(text))
+        .is_some_and(|p| p.actions == [avc_core::Action::Stop])
 }
 fn answer(text: &str) -> Option<bool> {
     match avc_core::normalize_command(text).trim_end_matches('.') {
-        "sim" | "confirmo" | "yes" | "si" => Some(true),
-        "nao" | "no" => Some(false),
+        "sim" | "confirmo" | "yes" | "si" | "oui" | "ja" => Some(true),
+        "nao" | "no" | "non" | "nein" => Some(false),
         _ => None,
     }
 }
@@ -357,7 +419,29 @@ fn exact_answers() {
     assert_eq!(answer("sim mas espera"), None);
     assert!(is_stop("Pára!"));
 }
-fn process_text(text: String, worker: &WorkerContext) {
+fn route(text: String, settings: &crate::settings::AppSettings, worker: &WorkerContext) {
+    let normalized = avc_core::normalize_command(&text);
+    let alias = settings
+        .aliases
+        .iter()
+        .find(|(_, a)| {
+            !a.trim().is_empty()
+                && avc_core::normalize_command(a).trim_end_matches('.')
+                    == normalized.trim_end_matches('.')
+        })
+        .map(|(source, _)| source.as_str())
+        .filter(|source| crate::i18n::examples("pt-PT").any(|(_, s)| s == *source));
+    if alias.is_some_and(is_stop) {
+        worker.engine.cancel.cancel();
+        worker.pending.lock().take();
+        worker.pending_question.lock().take();
+        let _ = worker.events.send(UiEvent::ClearPending);
+        let _ = worker.events.send(UiEvent::Status("Cancelado".into()));
+        return;
+    }
+    process_text(text, alias, worker, settings.locale.clone())
+}
+fn process_text(text: String, alias: Option<&str>, worker: &WorkerContext, locale: String) {
     let transcript = text.trim().to_owned();
     if transcript.is_empty() {
         return;
@@ -367,34 +451,43 @@ fn process_text(text: String, worker: &WorkerContext) {
         .events
         .send(UiEvent::Activity(format!("Comando: {transcript}")));
 
+    let transcript = if worker.pending_question.lock().is_some() {
+        transcript
+    } else {
+        alias
+            .unwrap_or_else(|| crate::i18n::canonical(&transcript))
+            .to_owned()
+    };
     let normalized = avc_core::normalize_command(&transcript);
     let command = normalized.trim_end_matches('.');
-    if let Some(event) = match command {
-        "mostra a grelha" | "mostrar grelha" | "show grid" | "mostrar cuadricula" => {
-            Some(UiEvent::Grid)
+    if worker.pending_question.lock().is_none()
+        && let Some(event) = match command {
+            "mostra a grelha" | "mostrar grelha" | "show grid" | "mostrar cuadricula" => {
+                Some(UiEvent::Grid)
+            }
+            _ => [
+                "clica no numero ",
+                "click number ",
+                "haz clic en el numero ",
+            ]
+            .iter()
+            .find_map(|prefix| command.strip_prefix(prefix))
+            .map(|n| {
+                UiEvent::Cell(match n {
+                    "um" => 1,
+                    "dois" => 2,
+                    "tres" => 3,
+                    "quatro" => 4,
+                    "cinco" => 5,
+                    "seis" => 6,
+                    "sete" => 7,
+                    "oito" => 8,
+                    "nove" => 9,
+                    _ => n.parse().unwrap_or(0),
+                })
+            }),
         }
-        _ => [
-            "clica no numero ",
-            "click number ",
-            "haz clic en el numero ",
-        ]
-        .iter()
-        .find_map(|prefix| command.strip_prefix(prefix))
-        .map(|n| {
-            UiEvent::Cell(match n {
-                "um" => 1,
-                "dois" => 2,
-                "tres" => 3,
-                "quatro" => 4,
-                "cinco" => 5,
-                "seis" => 6,
-                "sete" => 7,
-                "oito" => 8,
-                "nove" => 9,
-                _ => n.parse().unwrap_or(0),
-            })
-        }),
-    } {
+    {
         if !worker.active.load(Ordering::SeqCst) {
             worker.pending.lock().take();
             worker.pending_question.lock().take();
@@ -403,7 +496,7 @@ fn process_text(text: String, worker: &WorkerContext) {
         return;
     }
     if worker.active.swap(true, Ordering::SeqCst) {
-        let _ = worker.events.send(UiEvent::Activity(
+        let _ = worker.events.send(UiEvent::Error(
             "Já existe uma tarefa em execução. Diz «para» ou usa o botão Parar.".into(),
         ));
         return;
@@ -427,11 +520,7 @@ fn process_text(text: String, worker: &WorkerContext) {
     }
     worker.engine.cancel.reset();
     let worker = worker.clone();
-    let follow_up = worker
-        .pending_question
-        .lock()
-        .take()
-        .filter(|_| avc_core::parse_local(&transcript).is_none());
+    let follow_up = worker.pending_question.lock().take();
     let original_request = follow_up
         .as_ref()
         .map(|(request, _)| request.clone())
@@ -440,9 +529,10 @@ fn process_text(text: String, worker: &WorkerContext) {
     let _worker = thread::Builder::new()
         .name("avc-command-plan".into())
         .spawn(move || {
+            let window=crate::vision::foreground();
             let (app, title) = foreground_context();
             let execution_context = ExecutionContext {
-                locale: "pt-PT".into(),
+                locale,
                 foreground_application: app,
                 foreground_title: title,
             };
@@ -451,7 +541,9 @@ fn process_text(text: String, worker: &WorkerContext) {
                 .as_deref()
                 .map(|value| value as &dyn IntentProvider);
 
+            let mut visual_text=transcript.clone();
             let plan_result = if let Some((previous_request, previous_question)) = follow_up {
+                visual_text=format!("{previous_request}\n{previous_question}\n{transcript}");
                 match provider_ref {
                     Some(client) => client.interpret(
                         &format!(
@@ -468,6 +560,11 @@ fn process_text(text: String, worker: &WorkerContext) {
                     .map_err(|error| error.to_string())
             };
 
+            if worker.engine.cancel.is_cancelled(){worker.active.store(false,Ordering::SeqCst);return}
+            let plan_result=plan_result.and_then(|plan|{
+                if !plan.needs_screen{return Ok(plan)}
+                crate::vision::ask(window,provider_ref.ok_or("Visão indisponível.")?,&visual_text,&execution_context,&worker.engine.cancel,&worker.events)
+            });
             if worker.engine.cancel.is_cancelled(){worker.active.store(false,Ordering::SeqCst);return}
             let plan = match plan_result {
                 Ok(plan) => plan,
@@ -550,6 +647,7 @@ fn process_text(text: String, worker: &WorkerContext) {
                 false,
             ) {
                 Ok(report) => {
+                    if !report.cancelled {let _=worker.events.send(UiEvent::Completed(!report.unverified));}
                     if let Some(last)=report.summaries.last(){let _=worker.events.send(UiEvent::Response(last.clone()));}
                     for summary in &report.summaries {
                         let _ = worker.events.send(UiEvent::Activity(summary.clone()));
@@ -595,6 +693,7 @@ fn execute_plan(stored: PendingPlan, confirmed: bool, worker: WorkerContext) {
                 confirmed,
             ) {
                 Ok(report) => {
+                    let _ = worker.events.send(UiEvent::Completed(!report.unverified));
                     if let Some(last) = report.summaries.last() {
                         let _ = worker.events.send(UiEvent::Response(last.clone()));
                     }
@@ -616,4 +715,49 @@ fn execute_plan(stored: PendingPlan, confirmed: bool, worker: WorkerContext) {
             }
             worker.active.store(false, Ordering::SeqCst);
         });
+}
+
+#[cfg(test)]
+mod conversation {
+    use super::*;
+    struct Followup;
+    impl IntentProvider for Followup {
+        fn interpret(&self, text: &str, _: &ExecutionContext) -> Result<ActionPlan, String> {
+            assert!(text.contains("Original request: organise"));
+            assert!(text.contains("Which action?"));
+            assert!(text.contains("User answer: abre a calculadora"));
+            Ok(ActionPlan {
+                response: Some("associated".into()),
+                ..Default::default()
+            })
+        }
+    }
+    #[test]
+    fn pending_question_owns_the_next_reply_even_if_it_looks_local() {
+        let (events, rx) = unbounded();
+        let worker = WorkerContext {
+            events,
+            engine: Default::default(),
+            executor: Default::default(),
+            provider: Some(Arc::new(Followup)),
+            speak: false,
+            clarify: true,
+            active: Default::default(),
+            pending: Default::default(),
+            pending_question: Arc::new(Mutex::new(Some((
+                "organise".into(),
+                "Which action?".into(),
+            )))),
+        };
+        process_text("abre a calculadora".into(), None, &worker, "pt-PT".into());
+        loop {
+            if let UiEvent::Response(value) =
+                rx.recv_timeout(std::time::Duration::from_secs(3)).unwrap()
+            {
+                assert_eq!(value, "associated");
+                break;
+            }
+        }
+        assert!(worker.pending_question.lock().is_none());
+    }
 }

@@ -4,7 +4,7 @@ members = ["crates/avc-core", "crates/avc-provider", "crates/avc-speech", "crate
 default-members = ["apps/desktop"]
 
 [workspace.package]
-version = "0.1.0-alpha.2"
+version = "0.1.0-alpha.3"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/Zmidz13/AdvancedVoiceControl"
@@ -28,7 +28,7 @@ tracing-appender = "0.2"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
 whisper-rs = "0.16"
 windows-sys = { version = "0.61", features = [
-  "Win32_Foundation","Win32_Security_Credentials",
+  "Win32_Foundation","Win32_Graphics_Gdi","Win32_Storage_Xps","Win32_Security_Credentials",
   "Win32_System_Threading",
   "Win32_UI_WindowsAndMessaging",
   "Win32_UI_Input_KeyboardAndMouse",

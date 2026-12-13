@@ -22,6 +22,7 @@ tracing-subscriber.workspace = true
 
 windows-sys.workspace = true
 reqwest.workspace = true
+image = { version = "0.25", default-features = false, features = ["png"] }
 sha2 = "0.10"
 
 [build-dependencies]

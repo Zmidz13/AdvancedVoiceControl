@@ -123,7 +123,7 @@ impl Download {
             job,
         }
     }
-    pub fn ui(&self, ui: &mut egui::Ui) -> bool {
+    pub fn ui(&self, ui: &mut egui::Ui, locale: &str) -> bool {
         let n = self.progress.bytes.load(Ordering::Relaxed);
         ui.add(
             egui::ProgressBar::new(n as f32 / self.total as f32).text(format!(
@@ -132,7 +132,10 @@ impl Download {
                 self.total / 1000000
             )),
         );
-        if ui.button("Pausar transferência").clicked() {
+        if ui
+            .button(crate::i18n::tr(locale, "Pausar transferência"))
+            .clicked()
+        {
             self.progress.cancel.store(true, Ordering::Relaxed)
         }
         self.job.is_finished()

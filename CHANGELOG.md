@@ -4,6 +4,15 @@ All notable changes to AdvancedVoiceControl are documented here.
 
 ## [Unreleased]
 
+## [0.1.0-alpha.3] - 2026-12-13
+
+- Choose a shortcut or an optional wake phrase. Continuous local listening starts only if enabled. Use F12 to stop.
+- Search commands, save aliases and favourites, and customise the floating microphone and completion indicator. Reply to a clarification with your next command.
+- Download French or German alongside built-in Portuguese, English and Spanish. Some messages still use Portuguese. European Portuguese INESC-ID requires [separate setup](https://github.com/Zmidz13/AdvancedVoiceControl/blob/v0.1.0-alpha.3/docs/speech-models.md).
+- Browse models from your provider. Opt into visual context to preview the active window and approve each image individually. The visual response cannot directly execute actions.
+
+Both packages are unsigned. Compare SHA-256 before running. Speech weights, optional Python dependencies and API credentials are excluded. Remote inference and connection tests can incur charges. The model selector contacts the selected service even when inference is off. Tested locally on Windows x64 with 42 automated checks, synthetic Portuguese audio and a loopback vision service. Real microphone accuracy and cloud image interpretation still need testing.
+
 ## [0.1.0-alpha.2] - 2026-12-13
 
 - Added per-user Windows Setup, portable ZIP and SHA-256 checksums.

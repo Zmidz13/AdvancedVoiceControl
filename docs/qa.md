@@ -1,4 +1,8 @@
-# Windows alpha.2 QA
+# Windows alpha.3 QA
+
+13 December 2026 on one Windows x64 machine. Formatting and strict Clippy passed. The offline suite passed 42 tests with four opt-in cases excluded. Separate checks covered French and German pack downloads and the INESC-ID recognizer with synthetic Portuguese speech. The live DeepSeek catalogue populated the selector. No paid inference was tested. A loopback service requested a screenshot of AVC itself. Dismissal produced no image request. Approval sent one valid PNG. Repeat with a non-sensitive test window and local provider before testing any cloud configuration.
+
+## Previous alpha.2 baseline
 
 Local Windows x64 checks, 13 December 2026. Results describe one machine.
 
