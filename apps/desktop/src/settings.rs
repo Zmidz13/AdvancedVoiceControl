@@ -6,6 +6,14 @@ const DEFAULT_CONFIG: &str = include_str!("../../../config/default.toml");
 
 #[derive(Clone, Debug)]
 pub struct AppSettings {
+    pub ptt: String,
+    pub emergency: String,
+    pub speech_model: String,
+    pub ptt_enabled: bool,
+    pub dark: bool,
+    pub speak: bool,
+    pub clarify: bool,
+    pub locale: String,
     pub start_minimized: bool,
     pub input_device: String,
     pub speech_language: String,
@@ -20,6 +28,14 @@ pub struct AppSettings {
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
+            ptt: "RightCtrl".into(),
+            emergency: "F12".into(),
+            speech_model: "ggml-small.bin".into(),
+            ptt_enabled: true,
+            dark: false,
+            speak: false,
+            clarify: true,
+            locale: "pt-PT".into(),
             start_minimized: false,
             input_device: String::new(),
             speech_language: "pt".into(),
@@ -49,6 +65,15 @@ impl AppSettings {
     fn from_document(document: &Value) -> Self {
         let defaults = Self::default();
         Self {
+            ptt: read_string(document, "audio", "push_to_talk_key").unwrap_or(defaults.ptt),
+            emergency: read_string(document, "audio", "emergency").unwrap_or(defaults.emergency),
+            speech_model: read_string(document, "speech", "model").unwrap_or(defaults.speech_model),
+            ptt_enabled: read_bool(document, "audio", "ptt_enabled")
+                .unwrap_or(defaults.ptt_enabled),
+            dark: read_bool(document, "ui", "dark").unwrap_or(defaults.dark),
+            speak: read_bool(document, "ai", "speak").unwrap_or(defaults.speak),
+            clarify: read_bool(document, "ai", "clarify").unwrap_or(defaults.clarify),
+            locale: read_string(document, "ui", "locale").unwrap_or(defaults.locale),
             start_minimized: read_bool(document, "app", "start_minimized")
                 .unwrap_or(defaults.start_minimized),
             input_device: read_string(document, "audio", "input_device")
@@ -137,6 +162,39 @@ impl AppSettings {
             Value::Integer(self.max_actions.clamp(1, 24) as i64),
         )?;
 
+        set_value(
+            &mut document,
+            "audio",
+            "push_to_talk_key",
+            Value::String(self.ptt.clone()),
+        )?;
+        set_value(
+            &mut document,
+            "audio",
+            "emergency",
+            Value::String(self.emergency.clone()),
+        )?;
+        set_value(
+            &mut document,
+            "speech",
+            "model",
+            Value::String(self.speech_model.clone()),
+        )?;
+        set_value(
+            &mut document,
+            "audio",
+            "ptt_enabled",
+            Value::Boolean(self.ptt_enabled),
+        )?;
+        set_value(&mut document, "ui", "dark", Value::Boolean(self.dark))?;
+        set_value(&mut document, "ai", "speak", Value::Boolean(self.speak))?;
+        set_value(&mut document, "ai", "clarify", Value::Boolean(self.clarify))?;
+        set_value(
+            &mut document,
+            "ui",
+            "locale",
+            Value::String(self.locale.clone()),
+        )?;
         let serialized = toml::to_string_pretty(&document)
             .map_err(|error| format!("Não foi possível serializar as definições: {error}"))?;
         let parent = path
@@ -177,13 +235,15 @@ impl AppSettings {
     }
 
     fn validate(&self) -> Result<(), String> {
+        if !avc_speech::valid_pair(&self.ptt, &self.emergency) {
+            return Err("Atalhos inválidos ou em conflito.".into());
+        }
         if self.ai_enabled {
             if self.ai_model.trim().is_empty() {
                 return Err("Indica o nome do modelo de IA.".into());
             }
             let base_url = self.ai_base_url.trim().trim_end_matches('/');
-            let local_http = is_local_http(base_url);
-            if !base_url.starts_with("https://") && !local_http {
+            if !avc_provider::valid_endpoint(base_url) {
                 return Err(
                     "O endereço do fornecedor de IA tem de usar HTTPS (exceto localhost).".into(),
                 );
@@ -194,16 +254,6 @@ impl AppSettings {
         }
         Ok(())
     }
-}
-
-fn is_local_http(url: &str) -> bool {
-    ["http://127.0.0.1", "http://localhost"]
-        .iter()
-        .any(|prefix| {
-            url.strip_prefix(prefix).is_some_and(|suffix| {
-                suffix.is_empty() || suffix.starts_with(':') || suffix.starts_with('/')
-            })
-        })
 }
 
 fn read_value<'a>(document: &'a Value, table: &str, key: &str) -> Option<&'a Value> {
@@ -257,6 +307,11 @@ mod tests {
         let path = std::env::temp_dir().join(format!("avc-settings-{}.toml", std::process::id()));
         let settings = AppSettings {
             start_minimized: true,
+            dark: true,
+            ptt: "Ctrl+F8".into(),
+            emergency: "F9".into(),
+            speak: true,
+            clarify: false,
             input_device: "Microphone test".into(),
             speech_language: "en".into(),
             speech_threads: 8,
@@ -279,6 +334,9 @@ mod tests {
                 .and_then(Value::as_integer),
             Some(9876),
         );
+        assert!(loaded.dark && loaded.speak && !loaded.clarify);
+        assert_eq!(loaded.ptt, "Ctrl+F8");
+        assert_eq!(loaded.emergency, "F9");
         assert!(loaded.start_minimized);
         assert_eq!(loaded.input_device, "Microphone test");
         assert_eq!(loaded.speech_language, "en");

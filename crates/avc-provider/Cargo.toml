@@ -8,3 +8,5 @@ license.workspace = true
 avc-core = { path = "../avc-core" }
 reqwest.workspace = true
 serde_json.workspace = true
+
+tokio = { version = "1", features = ["rt", "time"] }

@@ -1,25 +1,23 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
+mod i18n;
+mod models;
+mod overlay;
 mod runtime;
 mod settings;
 mod theme;
+mod vault;
 
 use anyhow::Result;
 use std::{env, fs, path::PathBuf};
 use tracing_subscriber::EnvFilter;
 
 fn main() -> Result<()> {
-    dotenvy::dotenv().ok();
-
     let local_data = env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
         .ok_or_else(|| anyhow::anyhow!("LOCALAPPDATA is not available on this Windows session"))?;
     let app_dir = local_data.join("AdvancedVoiceControl");
-    let secrets_file = app_dir.join(".env");
-    if secrets_file.is_file() {
-        let _ = dotenvy::from_path(&secrets_file);
-    }
     let settings_path = app_dir.join("config").join("settings.toml");
     let start_minimized = settings::AppSettings::load(&settings_path).start_minimized;
     let logs_dir = app_dir.join("logs");
@@ -42,7 +40,10 @@ fn main() -> Result<()> {
             .with_title("AdvancedVoiceControl")
             .with_inner_size([1160.0, 780.0])
             .with_min_inner_size([960.0, 660.0])
-            .with_icon(egui::IconData::default()),
+            .with_icon(
+                eframe::icon_data::from_png_bytes(include_bytes!("../../../assets/brand/icon.png"))
+                    .expect("embedded icon"),
+            ),
         ..Default::default()
     };
     eframe::run_native(

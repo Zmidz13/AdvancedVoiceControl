@@ -85,7 +85,38 @@ pub fn parse_local(input: &str) -> Option<ActionPlan> {
             url: url.trim_end_matches(['.', ',', ';']).to_owned(),
         }));
     }
-    let text = normalize_command(input);
+    let text = normalize_command(input)
+        .trim_end_matches('.')
+        .trim()
+        .to_owned();
+    match text.as_str() {
+        "ativa o modo escuro" | "ativar modo escuro" | "dark mode" | "modo oscuro" => {
+            return Some(ActionPlan::single(Action::WindowsTheme { dark: true }));
+        }
+        "ativa o modo claro" | "ativar modo claro" | "light mode" | "modo claro" => {
+            return Some(ActionPlan::single(Action::WindowsTheme { dark: false }));
+        }
+        "vai ao chatgpt" | "vai para o chatgpt" | "go to chatgpt" | "ve a chatgpt" => {
+            return Some(ActionPlan::single(Action::NamedTab {
+                site: "chatgpt".into(),
+                close: false,
+            }));
+        }
+        _ => {}
+    }
+    for prefix in [
+        "fecha o separador do ",
+        "fecha a aba do ",
+        "close tab ",
+        "cierra la pestaña de ",
+    ] {
+        if let Some(site) = text.strip_prefix(prefix) {
+            return Some(ActionPlan::single(Action::NamedTab {
+                site: site.into(),
+                close: true,
+            }));
+        }
+    }
     if text.is_empty() {
         return None;
     }
@@ -286,6 +317,7 @@ pub fn parse_local(input: &str) -> Option<ActionPlan> {
     if contains_any(
         &text,
         &[
+            "novo separador",
             "nova aba",
             "nova guia",
             "nova pestaña",
@@ -295,15 +327,9 @@ pub fn parse_local(input: &str) -> Option<ActionPlan> {
     ) {
         return Some(ActionPlan::single(Action::BrowserNewTab));
     }
-    if contains_any(
-        &text,
-        &[
-            "fecha aba",
-            "fecha o separador",
-            "close tab",
-            "cierra la pestaña",
-            "cerrar pestaña",
-        ],
+    if matches!(
+        text.as_str(),
+        "fecha aba" | "fecha o separador" | "close tab" | "cierra la pestaña" | "cerrar pestaña"
     ) {
         return Some(ActionPlan::single(Action::BrowserCloseTab));
     }
@@ -469,4 +495,26 @@ mod tests {
     fn unknown_intent_is_not_guessed() {
         assert_eq!(parse_local("faz uma coisa qualquer"), None);
     }
+}
+
+#[test]
+fn distinguishes_tabs_and_punctuated_stop() {
+    assert_eq!(parse_local("PARA.").unwrap().actions, [Action::Stop]);
+    assert_eq!(
+        parse_local("Fecha o separador do X").unwrap().actions,
+        [Action::NamedTab {
+            site: "x".into(),
+            close: true
+        }]
+    );
+    assert!(matches!(
+        parse_local("Vai ao ChatGPT").unwrap().actions[0],
+        Action::NamedTab { close: false, .. }
+    ));
+    assert!(matches!(
+        parse_local("Abre um novo separador com o ChatGPT")
+            .unwrap()
+            .actions[0],
+        Action::BrowserOpenUrl { .. }
+    ));
 }

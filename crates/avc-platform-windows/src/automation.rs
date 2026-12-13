@@ -1,0 +1,63 @@
+use avc_core::{ActionOutcome, CancellationToken};
+use std::{
+    os::windows::process::CommandExt,
+    process::{Command, Stdio},
+    thread,
+    time::{Duration, Instant},
+};
+
+pub fn run(mode: &str, cancel: &CancellationToken) -> Result<ActionOutcome, String> {
+    execute(mode, "", cancel)
+}
+pub fn speak(text: &str, cancel: &CancellationToken) -> Result<(), String> {
+    execute("speak", text, cancel).map(|_| ())
+}
+fn execute(mode: &str, text: &str, cancel: &CancellationToken) -> Result<ActionOutcome, String> {
+    cancel.check().map_err(|e| e.to_string())?;
+    let mut child = Command::new(r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe")
+        .args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            include_str!("automation.ps1"),
+        ])
+        .env("AVC_OPERATION", mode)
+        .env(
+            "AVC_WINDOW",
+            (unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow() }
+                as usize)
+                .to_string(),
+        )
+        .env("AVC_RESPONSE", text)
+        .creation_flags(0x08000000)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|_| "Não foi possível iniciar a automação do Windows.")?;
+    let start = Instant::now();
+    loop {
+        if cancel.is_cancelled()
+            || start.elapsed() > Duration::from_secs(if mode == "speak" { 45 } else { 10 })
+        {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err("Automação interrompida ou tempo esgotado.".into());
+        }
+        if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
+            if !status.success() {
+                return Err("Não foi possível verificar o alvo ou o resultado. Confirma a janela antes de repetir.".into());
+            }
+            return Ok(ActionOutcome {
+                summary: match mode {
+                    "chatgpt" => "ChatGPT selecionado.",
+                    "dark" | "light" => "Preferência de tema verificada.",
+                    _ => "Separador fechado.",
+                }
+                .into(),
+                verified: true,
+            });
+        }
+        thread::sleep(Duration::from_millis(20));
+    }
+}

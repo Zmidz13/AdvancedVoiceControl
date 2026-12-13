@@ -44,4 +44,4 @@ cargo run -p avc-desktop
 
 ## Licensing
 
-By submitting a contribution, you agree that it is provided under the repository's Apache-2.0 licence. You retain copyright in your contribution.
+By submitting a contribution, you agree that it is provided under the repository's MIT OR Apache-2.0 dual license. You retain copyright in your contribution.

@@ -94,7 +94,13 @@ impl CommandEngine {
     ) -> Result<RunReport, EngineError> {
         match self.policy.evaluate(plan, confirmed) {
             PolicyDecision::Allow => {}
-            PolicyDecision::NeedsConfirmation { actions } => return Ok(RunReport { needs_confirmation: actions, question: Some("This request contains a high-impact action. Confirm it explicitly before continuing.".into()), ..Default::default() }),
+            PolicyDecision::NeedsConfirmation { actions } => {
+                return Ok(RunReport {
+                    needs_confirmation: actions,
+                    question: Some("Confirma esta ação antes de continuar.".into()),
+                    ..Default::default()
+                });
+            }
             PolicyDecision::Deny { reason } => return Err(EngineError::InvalidPlan(reason)),
         }
         let mut report = RunReport {
@@ -114,7 +120,13 @@ impl CommandEngine {
             }
             let outcome = executor
                 .execute(action, context, &self.cancel)
-                .map_err(EngineError::Provider)?;
+                .map_err(|e| {
+                    if self.cancel.is_cancelled() {
+                        EngineError::Cancelled
+                    } else {
+                        EngineError::Executor(e)
+                    }
+                })?;
             if self.cancel.check().is_err() {
                 report.cancelled = true;
                 return Err(EngineError::Cancelled);

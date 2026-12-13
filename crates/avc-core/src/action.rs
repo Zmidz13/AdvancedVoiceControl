@@ -21,6 +21,13 @@ pub enum Risk {
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Action {
     Stop,
+    NamedTab {
+        site: String,
+        close: bool,
+    },
+    WindowsTheme {
+        dark: bool,
+    },
     OpenApp {
         app: String,
     },
@@ -95,12 +102,15 @@ impl Action {
             | Self::ScrollContinuously { .. }
             | Self::MovePointer { .. }
             | Self::Wait { .. } => Risk::Low,
-            Self::OpenApp { .. }
+            Self::WindowsTheme { .. }
+            | Self::NamedTab { close: false, .. }
+            | Self::OpenApp { .. }
             | Self::BrowserOpenUrl { .. }
             | Self::BrowserSearch { .. }
             | Self::TypeText { .. }
             | Self::AskUser { .. } => Risk::Moderate,
-            Self::CloseApp { .. }
+            Self::NamedTab { close: true, .. }
+            | Self::CloseApp { .. }
             | Self::BrowserCloseTab
             | Self::DeleteFile { .. }
             | Self::SendMessage { .. }
@@ -135,6 +145,12 @@ impl ActionPlan {
     }
 
     pub fn validate_shape(&self, max_actions: usize) -> Result<(), &'static str> {
+        if self.question.is_some() && !self.actions.is_empty() {
+            return Err("Uma pergunta não pode incluir ações.");
+        }
+        if self.actions.len() > 1 && self.actions.iter().any(Action::requires_confirmation) {
+            return Err("Confirma cada ação sensível separadamente.");
+        }
         if self.actions.len() > max_actions {
             return Err("The plan exceeds the configured action limit.");
         }

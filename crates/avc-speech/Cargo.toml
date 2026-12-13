@@ -9,6 +9,6 @@ anyhow.workspace = true
 cpal.workspace = true
 crossbeam-channel.workspace = true
 parking_lot.workspace = true
-rdev.workspace = true
+windows-sys.workspace = true
 tracing.workspace = true
 whisper-rs.workspace = true

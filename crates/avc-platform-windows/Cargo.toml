@@ -7,7 +7,6 @@ license.workspace = true
 [dependencies]
 anyhow.workspace = true
 avc-core = { path = "../avc-core" }
-rdev.workspace = true
 tracing.workspace = true
 urlencoding = "2.1"
 windows-sys.workspace = true

@@ -38,7 +38,6 @@ impl CaptureSession {
         } else {
             host.input_devices()?
                 .find(|candidate| candidate.to_string().eq_ignore_ascii_case(preferred_device))
-                .or_else(|| host.default_input_device())
         }
         .context("Não foi encontrado nenhum microfone de entrada.")?;
         let supported = device
@@ -94,6 +93,15 @@ impl CaptureSession {
         })
     }
 
+    pub fn peak(&self) -> f32 {
+        self.samples
+            .lock()
+            .iter()
+            .rev()
+            .take(4800)
+            .map(|s| s.abs())
+            .fold(0., f32::max)
+    }
     /// Stops the stream before returning mono 16 kHz samples for Whisper.
     pub fn finish(mut self) -> Vec<f32> {
         self.stream.take();
@@ -108,6 +116,9 @@ fn append_mono(data: &[f32], channels: usize, output: &Arc<Mutex<Vec<f32>>>) {
     }
     let mut buffer = output.lock();
     for frame in data.chunks(channels) {
+        if buffer.len() >= 5_760_000 {
+            break;
+        }
         let mean = frame.iter().sum::<f32>() / frame.len() as f32;
         buffer.push(mean);
     }

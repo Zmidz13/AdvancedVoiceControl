@@ -15,3 +15,13 @@ Thumbs.db
 
 # Local packaging output; release assets are uploaded separately.
 /dist/
+
+*.part
+*.bin
+*.pfx
+*.pem
+*.key
+*.dmp
+*.toml.tmp
+*.toml.bak
+settings.toml

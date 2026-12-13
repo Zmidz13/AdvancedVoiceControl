@@ -74,9 +74,9 @@ impl WindowsExecutor {
                 local.join(r"Microsoft\WindowsApps\Spotify.exe"),
                 local.join(r"Programs\Spotify\Spotify.exe"),
             ]),
-            "calculator" => candidates.push(PathBuf::from("calc.exe")),
-            "notepad" => candidates.push(PathBuf::from("notepad.exe")),
-            "explorer" => candidates.push(PathBuf::from("explorer.exe")),
+            "calculator" => candidates.push(PathBuf::from(r"C:\Windows\System32\calc.exe")),
+            "notepad" => candidates.push(PathBuf::from(r"C:\Windows\System32\notepad.exe")),
+            "explorer" => candidates.push(PathBuf::from(r"C:\Windows\explorer.exe")),
             "word" => candidates.extend([
                 program.join(r"Microsoft Office\root\Office16\WINWORD.EXE"),
                 x86.join(r"Microsoft Office\root\Office16\WINWORD.EXE"),
@@ -102,9 +102,7 @@ impl WindowsExecutor {
                 program.join(r"Microsoft VS Code\Code.exe"),
             ]),
             _ => {
-                return Err(format!(
-                    "Application is not in the AVC launch allowlist: {app}"
-                ));
+                return Err(format!("Aplicação não autorizada pelo AVC: {app}"));
             }
         }
         Ok(candidates)
@@ -192,8 +190,10 @@ impl WindowsExecutor {
         key: u16,
         label: &str,
         open_if_missing: bool,
+        cancel: &CancellationToken,
     ) -> Result<ActionOutcome, String> {
         self.ensure_browser(open_if_missing)?;
+        cancel.check().map_err(|e| e.to_string())?;
         Self::combo(modifiers, key);
         Ok(ActionOutcome {
             summary: format!("Atalho do navegador enviado: {label}."),
@@ -205,7 +205,7 @@ impl WindowsExecutor {
         if !(url.starts_with("https://") || url.starts_with("http://")) {
             return Err("Só são aceites endereços HTTP e HTTPS.".into());
         }
-        Command::new("rundll32.exe")
+        Command::new(r"C:\Windows\System32\rundll32.exe")
             .args(["url.dll,FileProtocolHandler", url])
             .spawn()
             .map_err(|error| format!("Não foi possível abrir o endereço: {error}"))?;
@@ -260,20 +260,20 @@ impl WindowsExecutor {
     }
 
     fn close_foreground(app: &str) -> Result<ActionOutcome, String> {
-        let title = crate::foreground_title().unwrap_or_default().to_lowercase();
         let process = crate::foreground_process_name()
             .unwrap_or_default()
             .to_lowercase();
         let needle = app.to_lowercase();
-        let matches = title.contains(&needle)
-            || match needle.as_str() {
-                "word" => process == "winword.exe",
-                "excel" => process == "excel.exe",
-                "powerpoint" => process == "powerpnt.exe",
-                "edge" => process == "msedge.exe",
-                "vscode" => process == "code.exe",
-                other => process.starts_with(other),
-            };
+        let matches = match needle.as_str() {
+            "word" => process == "winword.exe",
+            "excel" => process == "excel.exe",
+            "powerpoint" => process == "powerpnt.exe",
+            "edge" => process == "msedge.exe",
+            "vscode" => process == "code.exe",
+            "chrome" | "brave" | "firefox" | "discord" | "spotify" | "notepad" | "outlook"
+            | "teams" => process == format!("{needle}.exe"),
+            _ => false,
+        };
         if !matches {
             return Err(format!(
                 "A janela em primeiro plano não parece pertencer a {app}. Nada foi fechado."
@@ -297,6 +297,8 @@ impl WindowsExecutor {
                 | Action::VolumeUp { .. }
                 | Action::VolumeDown { .. }
                 | Action::VolumeMute
+                | Action::NamedTab { .. }
+                | Action::WindowsTheme { .. }
                 | Action::BrowserNewTab
                 | Action::BrowserCloseTab
                 | Action::BrowserNextTab
@@ -316,33 +318,51 @@ impl ActionExecutor for WindowsExecutor {
     fn execute(
         &self,
         action: &Action,
-        _context: &ExecutionContext,
+        context: &ExecutionContext,
         cancel: &CancellationToken,
     ) -> Result<ActionOutcome, String> {
         cancel.check().map_err(|error| error.to_string())?;
+        if matches!(
+            action,
+            Action::BrowserCloseTab | Action::CloseApp { .. } | Action::NamedTab { .. }
+        ) && (context.foreground_title.is_none()
+            || crate::foreground_context()
+                != (
+                    context.foreground_application.clone(),
+                    context.foreground_title.clone(),
+                ))
+        {
+            return Err("A janela mudou. Repete o pedido com o alvo em primeiro plano.".into());
+        }
         match action {
+            Action::WindowsTheme{dark}=>crate::automation::run(if *dark{"dark"}else{"light"},cancel),
+            Action::NamedTab{site,close}=>match (site.as_str(),close){
+                ("chatgpt",false)=>crate::automation::run("chatgpt",cancel),
+                ("x",true)=>crate::automation::run("closeX",cancel),
+                _=>Err("Não foi possível identificar o site com segurança.".into())
+            },
             Action::Stop => { cancel.cancel(); Ok(ActionOutcome { summary: "Cancelamento solicitado.".into(), verified: true }) }
             Action::OpenApp { app } => Self::launch(app),
             Action::CloseApp { app } => Self::close_foreground(app),
             Action::VolumeUp { steps } => {
-                for _ in 0..(*steps).clamp(1, 10) { Self::key(VK_VOLUME_UP); }
+                for _ in 0..(*steps).clamp(1, 10) { cancel.check().map_err(|e|e.to_string())?; Self::key(VK_VOLUME_UP); }
                 Ok(ActionOutcome { summary: "Volume do sistema aumentado.".into(), verified: false })
             }
             Action::VolumeDown { steps } => {
-                for _ in 0..(*steps).clamp(1, 10) { Self::key(VK_VOLUME_DOWN); }
+                for _ in 0..(*steps).clamp(1, 10) { cancel.check().map_err(|e|e.to_string())?; Self::key(VK_VOLUME_DOWN); }
                 Ok(ActionOutcome { summary: "Volume do sistema reduzido.".into(), verified: false })
             }
             Action::VolumeMute => {
                 Self::key(VK_VOLUME_MUTE);
                 Ok(ActionOutcome { summary: "Estado de silêncio do sistema alternado.".into(), verified: false })
             }
-            Action::BrowserNewTab => self.browser_shortcut(&[VK_CONTROL], b'T' as u16, "nova aba", true),
-            Action::BrowserCloseTab => self.browser_shortcut(&[VK_CONTROL], b'W' as u16, "fechar separador", false),
-            Action::BrowserNextTab => self.browser_shortcut(&[VK_CONTROL], VK_TAB, "separador seguinte", false),
-            Action::BrowserPreviousTab => self.browser_shortcut(&[VK_CONTROL, VK_SHIFT], VK_TAB, "separador anterior", false),
+            Action::BrowserNewTab => self.browser_shortcut(&[VK_CONTROL], b'T' as u16, "nova aba", true,cancel),
+            Action::BrowserCloseTab => crate::automation::run("current",cancel),
+            Action::BrowserNextTab => self.browser_shortcut(&[VK_CONTROL], VK_TAB, "separador seguinte", false,cancel),
+            Action::BrowserPreviousTab => self.browser_shortcut(&[VK_CONTROL, VK_SHIFT], VK_TAB, "separador anterior", false,cancel),
             Action::BrowserGoToTab { index } => {
                 if !(1..=9).contains(index) { return Err("O número do separador tem de estar entre 1 e 9.".into()); }
-                self.browser_shortcut(&[VK_CONTROL], b'0' as u16 + u16::from(*index), "selecionar separador", false)
+                self.browser_shortcut(&[VK_CONTROL], b'0' as u16 + u16::from(*index), "selecionar separador", false,cancel)
             }
             Action::BrowserOpenUrl { url } => Self::open_url(url),
             Action::BrowserSearch { query, engine } => {
@@ -380,4 +400,22 @@ impl ActionExecutor for WindowsExecutor {
                 Err("Esta ação de alto impacto ainda não está implementada nesta versão.".into()),
         }
     }
+}
+
+#[test]
+fn active_wait_can_be_interrupted() {
+    let token = CancellationToken::new();
+    let stop = token.clone();
+    let job = thread::spawn(move || {
+        WindowsExecutor::default().execute(
+            &Action::Wait { milliseconds: 5000 },
+            &Default::default(),
+            &token,
+        )
+    });
+    thread::sleep(Duration::from_millis(70));
+    stop.cancel();
+    let start = std::time::Instant::now();
+    assert!(job.join().unwrap().is_err());
+    assert!(start.elapsed() < Duration::from_secs(1));
 }

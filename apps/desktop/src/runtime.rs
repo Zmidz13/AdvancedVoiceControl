@@ -3,16 +3,16 @@ use avc_core::{
     PolicyDecision, SafetyPolicy,
 };
 use avc_platform_windows::{WindowsExecutor, foreground_context};
-use avc_provider::{OpenAiCompatibleProvider, ProviderConfig};
-use avc_speech::{PttEvent, WhisperRecognizer, spawn_right_control_listener};
-use crossbeam_channel::{Receiver, Sender, never, select, unbounded};
+
+use avc_speech::{PttEvent, WhisperRecognizer, listen};
+use crossbeam_channel::{Receiver, Sender, select, unbounded};
 use parking_lot::Mutex;
 use std::{
     env, fs,
     path::PathBuf,
     sync::{
         Arc,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
     thread,
 };
@@ -27,6 +27,8 @@ pub enum UserCommand {
 
 #[derive(Debug, Clone)]
 pub enum UiEvent {
+    Grid,
+    Cell(u8),
     Status(String),
     Recording(bool),
     Transcript(String),
@@ -41,6 +43,7 @@ pub enum UiEvent {
 
 #[derive(Clone)]
 struct PendingPlan {
+    since: std::time::Instant,
     plan: ActionPlan,
     context: ExecutionContext,
 }
@@ -51,6 +54,8 @@ struct WorkerContext {
     engine: Arc<CommandEngine>,
     executor: Arc<WindowsExecutor>,
     provider: Option<Arc<dyn IntentProvider>>,
+    speak: bool,
+    clarify: bool,
     active: Arc<AtomicBool>,
     pending: Arc<Mutex<Option<PendingPlan>>>,
     pending_question: Arc<Mutex<Option<(String, String)>>>,
@@ -91,7 +96,7 @@ fn app_data_paths() -> anyhow::Result<(PathBuf, PathBuf, PathBuf)> {
 }
 
 fn run_worker(command_rx: Receiver<UserCommand>, events: Sender<UiEvent>) {
-    let (config_path, models_dir, logs_dir) = match app_data_paths() {
+    let (config_path, models_dir, _logs_dir) = match app_data_paths() {
         Ok(paths) => paths,
         Err(error) => {
             let _ = events.send(UiEvent::Error(error.to_string()));
@@ -151,7 +156,7 @@ fn run_worker(command_rx: Receiver<UserCommand>, events: Sender<UiEvent>) {
         Ok(model) => {
             let _ = events.send(UiEvent::ModelReady(true));
             let _ = events.send(UiEvent::Activity("Modelo Whisper local carregado.".into()));
-            Some(model)
+            Some(Arc::new(model))
         }
         Err(error) => {
             let _ = events.send(UiEvent::ModelReady(false));
@@ -180,11 +185,11 @@ fn run_worker(command_rx: Receiver<UserCommand>, events: Sender<UiEvent>) {
         .and_then(toml::Value::as_integer)
         .unwrap_or(220)
         .clamp(1, 512) as u32;
+    let cancel = CancellationToken::new();
     let provider: Option<Arc<dyn IntentProvider>> = if ai_enabled {
-        match ProviderConfig::from_environment_with_defaults(ai_base_url, ai_model, ai_max_tokens)
-            .and_then(|settings| OpenAiCompatibleProvider::new(settings).ok())
-        {
-            Some(client) => {
+        match crate::vault::client(ai_base_url, ai_model, ai_max_tokens).ok() {
+            Some(mut client) => {
+                client.cancel = cancel.clone();
                 let _ = events.send(UiEvent::Activity(
                     "Fornecedor de IA opcional ativado.".into(),
                 ));
@@ -192,7 +197,7 @@ fn run_worker(command_rx: Receiver<UserCommand>, events: Sender<UiEvent>) {
             }
             None => {
                 let _ = events.send(UiEvent::Activity(
-                    "A IA está ativa nas definições, mas falta AVC_API_KEY ou a configuração do fornecedor é inválida."
+                    "A IA está ativa nas definições, mas falta a chave ou a configuração do fornecedor é inválida."
                         .into(),
                 ));
                 None
@@ -212,7 +217,7 @@ fn run_worker(command_rx: Receiver<UserCommand>, events: Sender<UiEvent>) {
             max_actions: max_actions.clamp(1, 24),
             confirm_high_risk: true,
         },
-        cancel: CancellationToken::new(),
+        cancel,
     });
     let default_browser = config
         .get("browser")
@@ -226,6 +231,14 @@ fn run_worker(command_rx: Receiver<UserCommand>, events: Sender<UiEvent>) {
         engine,
         executor,
         provider,
+        speak: ai_settings
+            .and_then(|v| v.get("speak"))
+            .and_then(toml::Value::as_bool)
+            .unwrap_or(false),
+        clarify: ai_settings
+            .and_then(|v| v.get("clarify"))
+            .and_then(toml::Value::as_bool)
+            .unwrap_or(true),
         active: Arc::new(AtomicBool::new(false)),
         pending: Arc::new(Mutex::new(None)),
         pending_question: Arc::new(Mutex::new(None)),
@@ -237,29 +250,49 @@ fn run_worker(command_rx: Receiver<UserCommand>, events: Sender<UiEvent>) {
         .and_then(toml::Value::as_str)
         .unwrap_or("")
         .to_owned();
-    let ptt_rx = if recognizer.is_some() {
-        let (ptt_tx, ptt_rx) = unbounded();
-        spawn_right_control_listener(input_device, ptt_tx);
-        ptt_rx
+    let settings = crate::settings::AppSettings::load(&config_path);
+    let epoch = Arc::new(AtomicU64::new(0));
+    let (ptt_tx, ptt_rx) = unbounded();
+    let enabled = settings.ptt_enabled && recognizer.is_some();
+    listen(
+        input_device,
+        enabled.then_some(settings.ptt.clone()),
+        settings.emergency.clone(),
+        epoch.clone(),
+        ptt_tx,
+    );
+    let (tx, rx) = crossbeam_channel::bounded::<(Vec<f32>, u64)>(1);
+    let (result_tx, result_rx) = unbounded();
+    let counter = epoch.clone();
+    thread::spawn(move || {
+        while let Ok((samples, id)) = rx.recv() {
+            let stale = || counter.load(Ordering::Acquire) != id;
+            if !stale()
+                && let Some(model) = &recognizer
+            {
+                let result = model.interruptible(&samples, &stale);
+                let _ = result_tx.send((result, id));
+            }
+        }
+    });
+    let _ = events.send(UiEvent::Status(if enabled {
+        format!("Paragem de emergência · {}", settings.emergency)
     } else {
-        let _ = events.send(UiEvent::Activity(
-            "O controlo por voz está desativado até instalares um modelo Whisper local. Reinicia o AVC depois de transferires o modelo.".into(),
-        ));
-        never()
+        "Comandos por texto disponíveis".into()
+    }));
+    let stop = || {
+        epoch.fetch_add(1, Ordering::AcqRel);
+        context.engine.cancel.cancel();
+        context.pending.lock().take();
+        context.pending_question.lock().take();
+        let _ = events.send(UiEvent::Recording(false));
+        let _ = events.send(UiEvent::ClearPending);
+        let _ = events.send(UiEvent::Status("Cancelado".into()));
     };
-
-    let _ = events.send(UiEvent::Status(
-        "Pronto · mantém Ctrl direito premido para falar".into(),
-    ));
-    let _ = events.send(UiEvent::Activity(format!(
-        "Pasta de registos: {}",
-        logs_dir.display()
-    )));
-
     loop {
         select! {
             recv(command_rx) -> message => match message {
-                Ok(UserCommand::Text(text)) => process_text(text, &context),
+                Ok(UserCommand::Text(text)) => if is_stop(&text){stop()}else{process_text(text, &context)},
                 Ok(UserCommand::Confirm) => {
                     let stored = context.pending.lock().take();
                     if let Some(stored) = stored
@@ -276,37 +309,26 @@ fn run_worker(command_rx: Receiver<UserCommand>, events: Sender<UiEvent>) {
                     let _ = events.send(UiEvent::Status("Pronto".into()));
                     let _ = events.send(UiEvent::Activity("Pedido pendente descartado.".into()));
                 }
-                Ok(UserCommand::Stop) => {
-                    context.engine.cancel.cancel();
-                    context.pending.lock().take();
-                    context.pending_question.lock().take();
-                    let _ = events.send(UiEvent::ClearPending);
-                    let _ = events.send(UiEvent::Status("Cancelamento solicitado".into()));
-                    let _ = events.send(UiEvent::Activity("O utilizador pediu o cancelamento.".into()));
-                }
+                Ok(UserCommand::Stop) => stop(),
                 Err(_) => break,
+            },
+            recv(result_rx)->message=>if let Ok((result,id))=message&&epoch.load(Ordering::Acquire)==id{
+                match result{
+                    Ok(text) if is_stop(&text)=>stop(),
+                    Ok(text)=>process_text(text,&context),
+                    Err(e)=>{let _=events.send(UiEvent::Error(e.to_string()));}
+                }
             },
             recv(ptt_rx) -> message => match message {
                 Ok(PttEvent::RecordingStarted) => {
                     let _ = events.send(UiEvent::Recording(true));
-                    let _ = events.send(UiEvent::Status("A ouvir… larga Ctrl direito para enviar".into()));
+                    let _ = events.send(UiEvent::Status("A ouvir… larga o atalho para enviar".into()));
                 }
-                Ok(PttEvent::RecordingStopped(samples)) => {
-                    let _ = events.send(UiEvent::Recording(false));
-                    if let Some(model) = recognizer.as_ref() {
-                        match model.transcribe(&samples) {
-                            Ok(transcript) => process_text(transcript, &context),
-                            Err(error) => {
-                                let _ = events.send(UiEvent::Error(error.to_string()));
-                                let _ = events.send(UiEvent::Status("Pronto".into()));
-                            }
-                        }
-                    } else {
-                        let _ = events.send(UiEvent::Error(format!(
-                            "Falta o modelo Whisper. Transfere ggml-small.bin para {} para ativar a entrada de voz.",
-                            models_dir.display()
-                        )));
-                    }
+                Ok(PttEvent::Emergency)=>stop(),
+                Ok(PttEvent::RecordingStopped(samples,id))=>{
+                    let _=events.send(UiEvent::Status("A transcrever…".into()));
+                    let _=events.send(UiEvent::Recording(false));
+                    if tx.try_send((samples,id)).is_err(){let _=events.send(UiEvent::Error("Transcrição ocupada. Usa a tecla de emergência para interromper.".into()));}
                 }
                 Ok(PttEvent::Error(error)) => {
                     let _ = events.send(UiEvent::Recording(false));
@@ -318,6 +340,23 @@ fn run_worker(command_rx: Receiver<UserCommand>, events: Sender<UiEvent>) {
     }
 }
 
+fn is_stop(text: &str) -> bool {
+    avc_core::parse_local(text).is_some_and(|p| p.actions == [avc_core::Action::Stop])
+}
+fn answer(text: &str) -> Option<bool> {
+    match avc_core::normalize_command(text).trim_end_matches('.') {
+        "sim" | "confirmo" | "yes" | "si" => Some(true),
+        "nao" | "no" => Some(false),
+        _ => None,
+    }
+}
+#[test]
+fn exact_answers() {
+    assert_eq!(answer("Sim."), Some(true));
+    assert_eq!(answer("Não!"), Some(false));
+    assert_eq!(answer("sim mas espera"), None);
+    assert!(is_stop("Pára!"));
+}
 fn process_text(text: String, worker: &WorkerContext) {
     let transcript = text.trim().to_owned();
     if transcript.is_empty() {
@@ -328,25 +367,41 @@ fn process_text(text: String, worker: &WorkerContext) {
         .events
         .send(UiEvent::Activity(format!("Comando: {transcript}")));
 
-    if let Some(local_plan) = avc_core::parse_local(&transcript)
-        && local_plan
-            .actions
-            .iter()
-            .any(|action| matches!(action, avc_core::Action::Stop))
-    {
-        worker.engine.cancel.cancel();
-        worker.pending.lock().take();
-        worker.pending_question.lock().take();
-        let _ = worker.events.send(UiEvent::ClearPending);
-        let _ = worker
-            .events
-            .send(UiEvent::Status("Cancelamento pedido por voz".into()));
-        let _ = worker.events.send(UiEvent::Activity(
-            "Comando de paragem por voz recebido.".into(),
-        ));
+    let normalized = avc_core::normalize_command(&transcript);
+    let command = normalized.trim_end_matches('.');
+    if let Some(event) = match command {
+        "mostra a grelha" | "mostrar grelha" | "show grid" | "mostrar cuadricula" => {
+            Some(UiEvent::Grid)
+        }
+        _ => [
+            "clica no numero ",
+            "click number ",
+            "haz clic en el numero ",
+        ]
+        .iter()
+        .find_map(|prefix| command.strip_prefix(prefix))
+        .map(|n| {
+            UiEvent::Cell(match n {
+                "um" => 1,
+                "dois" => 2,
+                "tres" => 3,
+                "quatro" => 4,
+                "cinco" => 5,
+                "seis" => 6,
+                "sete" => 7,
+                "oito" => 8,
+                "nove" => 9,
+                _ => n.parse().unwrap_or(0),
+            })
+        }),
+    } {
+        if !worker.active.load(Ordering::SeqCst) {
+            worker.pending.lock().take();
+            worker.pending_question.lock().take();
+            let _ = worker.events.send(event);
+        }
         return;
     }
-
     if worker.active.swap(true, Ordering::SeqCst) {
         let _ = worker.events.send(UiEvent::Activity(
             "Já existe uma tarefa em execução. Diz «para» ou usa o botão Parar.".into(),
@@ -354,7 +409,17 @@ fn process_text(text: String, worker: &WorkerContext) {
         return;
     }
 
-    if worker.pending.lock().take().is_some() {
+    if let Some(stored) = worker.pending.lock().take() {
+        if let Some(yes) = answer(&transcript) {
+            let _ = worker.events.send(UiEvent::ClearPending);
+            if yes {
+                execute_plan(stored, true, worker.clone())
+            } else {
+                worker.active.store(false, Ordering::SeqCst);
+                let _ = worker.events.send(UiEvent::Status("Cancelado".into()));
+            }
+            return;
+        }
         let _ = worker.events.send(UiEvent::ClearPending);
         let _ = worker.events.send(UiEvent::Activity(
             "Um novo pedido descartou a ação anterior ainda não confirmada.".into(),
@@ -362,7 +427,11 @@ fn process_text(text: String, worker: &WorkerContext) {
     }
     worker.engine.cancel.reset();
     let worker = worker.clone();
-    let follow_up = worker.pending_question.lock().take();
+    let follow_up = worker
+        .pending_question
+        .lock()
+        .take()
+        .filter(|_| avc_core::parse_local(&transcript).is_none());
     let original_request = follow_up
         .as_ref()
         .map(|(request, _)| request.clone())
@@ -399,6 +468,7 @@ fn process_text(text: String, worker: &WorkerContext) {
                     .map_err(|error| error.to_string())
             };
 
+            if worker.engine.cancel.is_cancelled(){worker.active.store(false,Ordering::SeqCst);return}
             let plan = match plan_result {
                 Ok(plan) => plan,
                 Err(error) => {
@@ -427,7 +497,14 @@ fn process_text(text: String, worker: &WorkerContext) {
             if let Some(question) = plan.question.as_ref()
                 && plan.actions.is_empty()
             {
-                *worker.pending_question.lock() =
+                if !worker.clarify{
+                    let _=worker.events.send(UiEvent::Error("Pedido ambíguo. Reformula o comando.".into()));
+                    worker.active.store(false,Ordering::SeqCst);
+                    return;
+                }
+                let mut pending=worker.pending_question.lock();
+                if worker.engine.cancel.is_cancelled(){worker.active.store(false,Ordering::SeqCst);return}
+                *pending =
                     Some((original_request, question.clone()));
                 let _ = worker.events.send(UiEvent::Question(question.clone()));
                 let _ = worker
@@ -442,15 +519,22 @@ fn process_text(text: String, worker: &WorkerContext) {
             {
                 let preview = actions.iter()
                     .filter_map(|index| plan.actions.get(*index))
-                    .map(|action| format!("{action:?}"))
+                    .map(|action| match action{
+                        avc_core::Action::NamedTab{site,..}=>format!("Fechar o separador de {} na janela ativa?",site.to_uppercase()),
+                        avc_core::Action::BrowserCloseTab=>"Fechar o separador selecionado na janela ativa?".into(),
+                        avc_core::Action::CloseApp{app}=>format!("Fechar a janela de {app}?"),
+                        _=>"Ação não reconhecida".into()
+                    })
                     .collect::<Vec<_>>()
                     .join("\n");
-                *worker.pending.lock() = Some(PendingPlan {
-                    plan,
+                let mut pending=worker.pending.lock();
+                if worker.engine.cancel.is_cancelled(){worker.active.store(false,Ordering::SeqCst);return}
+                *pending = Some(PendingPlan {
+                    since:std::time::Instant::now(),plan,
                     context: execution_context,
                 });
                 let _ = worker.events.send(UiEvent::ConfirmationRequired(format!(
-                    "Revê a ação apresentada abaixo. Não será executada sem a tua confirmação:\n{preview}"
+                    "{preview}\nResponde «sim» ou «não» sem mudar de janela."
                 )));
                 let _ = worker
                     .events
@@ -466,11 +550,15 @@ fn process_text(text: String, worker: &WorkerContext) {
                 false,
             ) {
                 Ok(report) => {
-                    for summary in report.summaries {
-                        let _ = worker.events.send(UiEvent::Activity(summary));
+                    if let Some(last)=report.summaries.last(){let _=worker.events.send(UiEvent::Response(last.clone()));}
+                    for summary in &report.summaries {
+                        let _ = worker.events.send(UiEvent::Activity(summary.clone()));
                     }
-                    if let Some(response) = report.response {
-                        let _ = worker.events.send(UiEvent::Response(response));
+                    if let Some(response) = report.response && report.summaries.is_empty() {
+                        let _ = worker.events.send(UiEvent::Response(response.clone()));
+                        if worker.speak && avc_platform_windows::speak(&response,&worker.engine.cancel).is_err()&&!worker.engine.cancel.is_cancelled(){
+                            let _=worker.events.send(UiEvent::Activity("Voz do Windows indisponível.".into()));
+                        }
                     }
                     let status = if report.cancelled { "Cancelado" } else { "Pronto" };
                     let _ = worker.events.send(UiEvent::Status(status.into()));
@@ -493,6 +581,13 @@ fn execute_plan(stored: PendingPlan, confirmed: bool, worker: WorkerContext) {
     let _worker = thread::Builder::new()
         .name("avc-confirmed-action".into())
         .spawn(move || {
+            if stored.since.elapsed() > std::time::Duration::from_secs(60) {
+                let _ = worker.events.send(UiEvent::Error(
+                    "A confirmação expirou. Repete o pedido.".into(),
+                ));
+                worker.active.store(false, Ordering::SeqCst);
+                return;
+            }
             match worker.engine.execute(
                 &stored.plan,
                 &stored.context,
@@ -500,12 +595,13 @@ fn execute_plan(stored: PendingPlan, confirmed: bool, worker: WorkerContext) {
                 confirmed,
             ) {
                 Ok(report) => {
-                    for summary in report.summaries {
-                        let _ = worker.events.send(UiEvent::Activity(summary));
+                    if let Some(last) = report.summaries.last() {
+                        let _ = worker.events.send(UiEvent::Response(last.clone()));
                     }
-                    let _ = worker
-                        .events
-                        .send(UiEvent::Response("A ação confirmada terminou.".into()));
+                    for summary in &report.summaries {
+                        let _ = worker.events.send(UiEvent::Activity(summary.clone()));
+                    }
+
                     let _ = worker.events.send(UiEvent::Status("Pronto".into()));
                 }
                 Err(EngineError::Cancelled) => {
