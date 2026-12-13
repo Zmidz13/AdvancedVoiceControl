@@ -2,6 +2,7 @@
 
 mod app;
 mod runtime;
+mod settings;
 mod theme;
 
 use anyhow::Result;
@@ -19,6 +20,8 @@ fn main() -> Result<()> {
     if secrets_file.is_file() {
         let _ = dotenvy::from_path(&secrets_file);
     }
+    let settings_path = app_dir.join("config").join("settings.toml");
+    let start_minimized = settings::AppSettings::load(&settings_path).start_minimized;
     let logs_dir = app_dir.join("logs");
     fs::create_dir_all(&logs_dir)?;
     let appender = tracing_appender::rolling::daily(&logs_dir, "advanced-voice-control.log");
@@ -47,6 +50,11 @@ fn main() -> Result<()> {
         options,
         Box::new(|creation| {
             theme::apply(&creation.egui_ctx);
+            if start_minimized {
+                creation
+                    .egui_ctx
+                    .send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+            }
             Ok(Box::new(app::AdvancedVoiceControlApp::new()))
         }),
     )

@@ -4,15 +4,16 @@ This roadmap describes intended work, not a promise that every item is already i
 
 ## 0.1 — Native foundation
 
-- [ ] Rust workspace and typed action model
-- [ ] Local-first command parser (PT-PT, EN, ES)
-- [ ] Right-Ctrl push-to-talk with microphone-open/close lifecycle
-- [ ] Local Whisper transcription with downloadable GGML model
-- [ ] Optional OpenAI-compatible structured intent provider
-- [ ] Windows executor for safe, common desktop actions
-- [ ] Cancellation, action budgets and risk-based confirmation
-- [ ] Desktop interface, logs, settings and accessibility basics
-- [ ] Windows CI, tests, security policy and contributor docs
+- [x] Rust workspace and typed action model
+- [x] Local-first command parser (PT-PT, EN, ES)
+- [x] Right-Ctrl push-to-talk with microphone-open/close lifecycle
+- [x] Local Whisper transcription with downloadable GGML model
+- [x] Optional OpenAI-compatible structured intent provider
+- [x] Windows executor for supported, common desktop actions
+- [x] Cancellation, action budgets and risk-based confirmation
+- [x] Persistent settings for microphone, language, threads, AI provider, browser and action budget
+- [ ] Desktop interface, logs and accessibility review
+- [x] Windows CI, tests, security policy and contributor docs
 
 ## 0.2 — Context-aware desktop agent
 

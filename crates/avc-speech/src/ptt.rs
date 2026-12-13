@@ -59,7 +59,7 @@ pub fn spawn_right_control_listener(device_name: String, output: Sender<PttEvent
             };
             if let Err(error) = listen(callback) {
                 let _ = hook_output.send(PttEvent::Error(format!(
-                    "Global keyboard hook failed: {error:?}"
+                    "Falha ao iniciar o gancho global do teclado: {error:?}"
                 )));
             }
         });

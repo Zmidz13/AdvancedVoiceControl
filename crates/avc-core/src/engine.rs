@@ -34,15 +34,15 @@ pub trait ActionExecutor: Send + Sync {
 
 #[derive(Debug, Error)]
 pub enum EngineError {
-    #[error("The request was cancelled.")]
+    #[error("O pedido foi cancelado.")]
     Cancelled,
-    #[error("No local command matched and no AI provider is configured.")]
+    #[error("Nenhum comando local correspondeu ao pedido e não há fornecedor de IA configurado.")]
     NoProvider,
-    #[error("Intent provider failed: {0}")]
+    #[error("O fornecedor de intenções falhou: {0}")]
     Provider(String),
-    #[error("The platform executor failed: {0}")]
+    #[error("O executor da plataforma falhou: {0}")]
     Executor(String),
-    #[error("The plan was rejected: {0}")]
+    #[error("O plano foi rejeitado: {0}")]
     InvalidPlan(String),
 }
 

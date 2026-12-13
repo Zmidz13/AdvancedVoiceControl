@@ -13,34 +13,53 @@ pub struct ProviderConfig {
 
 impl ProviderConfig {
     pub fn from_environment() -> Option<Self> {
+        Self::from_environment_with_defaults("https://api.deepseek.com", "deepseek-chat", 220)
+    }
+
+    pub fn from_environment_with_defaults(
+        default_base_url: &str,
+        default_model: &str,
+        max_tokens: u32,
+    ) -> Option<Self> {
         let api_key = std::env::var("AVC_API_KEY").ok()?.trim().to_owned();
         if api_key.is_empty() {
             return None;
         }
         let base_url =
-            std::env::var("AVC_API_BASE_URL").unwrap_or_else(|_| "https://api.deepseek.com".into());
-        let model = std::env::var("AVC_MODEL").unwrap_or_else(|_| "deepseek-chat".into());
+            std::env::var("AVC_API_BASE_URL").unwrap_or_else(|_| default_base_url.to_owned());
+        let model = std::env::var("AVC_MODEL").unwrap_or_else(|_| default_model.to_owned());
         Some(Self {
             api_key,
             base_url,
             model,
-            max_tokens: 220,
+            max_tokens,
         })
     }
 
     fn validate(&self) -> Result<(), String> {
         let url = self.base_url.trim_end_matches('/');
-        let local_http = url.starts_with("http://127.0.0.1") || url.starts_with("http://localhost");
+        let local_http = is_local_http(url);
         if !url.starts_with("https://") && !local_http {
             return Err(
-                "The AI provider must use HTTPS, except for an explicit localhost endpoint.".into(),
+                "O fornecedor de IA tem de usar HTTPS, exceto num endereço localhost explícito."
+                    .into(),
             );
         }
         if self.api_key.trim().is_empty() {
-            return Err("The provider API key is empty.".into());
+            return Err("A chave API do fornecedor está vazia.".into());
         }
         Ok(())
     }
+}
+
+fn is_local_http(url: &str) -> bool {
+    ["http://127.0.0.1", "http://localhost"]
+        .iter()
+        .any(|prefix| {
+            url.strip_prefix(prefix).is_some_and(|suffix| {
+                suffix.is_empty() || suffix.starts_with(':') || suffix.starts_with('/')
+            })
+        })
 }
 
 pub struct OpenAiCompatibleProvider {
@@ -56,14 +75,14 @@ impl OpenAiCompatibleProvider {
             .timeout(Duration::from_secs(25))
             .user_agent(concat!("AdvancedVoiceControl/", env!("CARGO_PKG_VERSION")))
             .build()
-            .map_err(|e| format!("Could not initialise HTTP client: {e}"))?;
+            .map_err(|e| format!("Não foi possível inicializar o cliente HTTP: {e}"))?;
         Ok(Self { config, client })
     }
 
     fn system_prompt(&self, context: &ExecutionContext) -> String {
         format!(
             r#"You are the intent interpreter for AdvancedVoiceControl, a Windows desktop assistant.
-The user speaks Portuguese (Portugal) by default. Understand English and Spanish too.
+The user speaks Portuguese (Portugal) by default. Understand English and Spanish too. All user-facing response and question text must be in Portuguese (Portugal), unless the user clearly speaks another language.
 Return only a compact JSON object matching this shape:
 {{"actions":[{{"type":"open_app","app":"discord"}}],"target_application":null,"question":null,"response":null}}
 
@@ -102,14 +121,14 @@ Keep response and question short. JSON only."#,
         let trimmed = content.trim();
         let start = trimmed
             .find('{')
-            .ok_or_else(|| "Provider response did not contain JSON.".to_owned())?;
+            .ok_or_else(|| "A resposta do fornecedor não contém JSON.".to_owned())?;
         let end = trimmed
             .rfind('}')
-            .ok_or_else(|| "Provider response contained incomplete JSON.".to_owned())?;
+            .ok_or_else(|| "A resposta do fornecedor contém JSON incompleto.".to_owned())?;
         let value: Value = serde_json::from_str(&trimmed[start..=end])
-            .map_err(|e| format!("Invalid provider JSON: {e}"))?;
+            .map_err(|e| format!("JSON inválido recebido do fornecedor: {e}"))?;
         let plan: ActionPlan = serde_json::from_value(value)
-            .map_err(|e| format!("Action plan does not match the AVC schema: {e}"))?;
+            .map_err(|e| format!("O plano de ações não corresponde ao esquema do AVC: {e}"))?;
         plan.validate_shape(12).map_err(str::to_owned)?;
         Ok(plan)
     }
@@ -141,21 +160,21 @@ impl IntentProvider for OpenAiCompatibleProvider {
             .bearer_auth(&self.config.api_key)
             .json(&body)
             .send()
-            .map_err(|e| format!("Could not contact AI provider: {e}"))?;
+            .map_err(|e| format!("Não foi possível contactar o fornecedor de IA: {e}"))?;
         let status = response.status();
         let payload: Value = response
             .json()
-            .map_err(|e| format!("Provider returned invalid JSON: {e}"))?;
+            .map_err(|e| format!("O fornecedor devolveu JSON inválido: {e}"))?;
         if !status.is_success() {
             return Err(format!(
-                "Provider returned HTTP {status}: {}",
+                "O fornecedor devolveu HTTP {status}: {}",
                 payload.get("error").unwrap_or(&Value::Null)
             ));
         }
         let content = payload
             .pointer("/choices/0/message/content")
             .and_then(Value::as_str)
-            .ok_or_else(|| "Provider response did not contain a message.".to_owned())?;
+            .ok_or_else(|| "A resposta do fornecedor não contém uma mensagem.".to_owned())?;
         Self::parse_content(content)
     }
 }
@@ -182,6 +201,22 @@ mod tests {
             max_tokens: 50,
         };
         assert!(cfg.validate().is_ok());
+    }
+
+    #[test]
+    fn rejects_hosts_that_only_start_with_localhost_names() {
+        for base_url in [
+            "http://localhost.attacker.test",
+            "http://127.0.0.1.evil.test",
+        ] {
+            let cfg = ProviderConfig {
+                api_key: "test".into(),
+                base_url: base_url.into(),
+                model: "test".into(),
+                max_tokens: 50,
+            };
+            assert!(cfg.validate().is_err());
+        }
     }
     #[test]
     fn parses_typed_action_plan() {

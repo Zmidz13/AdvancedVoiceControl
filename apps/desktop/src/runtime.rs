@@ -67,7 +67,7 @@ pub fn start() -> RuntimeHandle {
     thread::Builder::new()
         .name("avc-runtime".into())
         .spawn(move || run_worker(command_rx, event_tx))
-        .expect("Could not start AVC runtime thread");
+        .expect("Não foi possível iniciar o motor do AdvancedVoiceControl.");
     RuntimeHandle {
         commands: command_tx,
         events: event_rx,
@@ -77,7 +77,9 @@ pub fn start() -> RuntimeHandle {
 fn app_data_paths() -> anyhow::Result<(PathBuf, PathBuf, PathBuf)> {
     let local = env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
-        .ok_or_else(|| anyhow::anyhow!("LOCALAPPDATA is not available"))?;
+        .ok_or_else(|| {
+            anyhow::anyhow!("A variável LOCALAPPDATA não está disponível nesta sessão do Windows.")
+        })?;
     let root = local.join("AdvancedVoiceControl");
     let config_dir = root.join("config");
     let models_dir = root.join("models");
@@ -102,7 +104,7 @@ fn run_worker(command_rx: Receiver<UserCommand>, events: Sender<UiEvent>) {
         && let Err(error) = fs::write(&config_path, default_config)
     {
         let _ = events.send(UiEvent::Error(format!(
-            "Could not create settings file: {error}"
+            "Não foi possível criar o ficheiro de definições: {error}"
         )));
         return;
     }
@@ -110,14 +112,18 @@ fn run_worker(command_rx: Receiver<UserCommand>, events: Sender<UiEvent>) {
     let raw_config = match fs::read_to_string(&config_path) {
         Ok(raw) => raw,
         Err(error) => {
-            let _ = events.send(UiEvent::Error(format!("Could not read settings: {error}")));
+            let _ = events.send(UiEvent::Error(format!(
+                "Não foi possível ler as definições: {error}"
+            )));
             return;
         }
     };
     let config: toml::Value = match toml::from_str(&raw_config) {
         Ok(value) => value,
         Err(error) => {
-            let _ = events.send(UiEvent::Error(format!("Invalid settings.toml: {error}")));
+            let _ = events.send(UiEvent::Error(format!(
+                "O ficheiro settings.toml é inválido: {error}"
+            )));
             return;
         }
     };
@@ -144,34 +150,49 @@ fn run_worker(command_rx: Receiver<UserCommand>, events: Sender<UiEvent>) {
     let recognizer = match WhisperRecognizer::load(&model_path, language, threads) {
         Ok(model) => {
             let _ = events.send(UiEvent::ModelReady(true));
-            let _ = events.send(UiEvent::Activity("Local Whisper model loaded.".into()));
+            let _ = events.send(UiEvent::Activity("Modelo Whisper local carregado.".into()));
             Some(model)
         }
         Err(error) => {
             let _ = events.send(UiEvent::ModelReady(false));
             let _ = events.send(UiEvent::Activity(format!(
-                "Whisper model not installed: {error}"
+                "Modelo Whisper não instalado: {error}"
             )));
             None
         }
     };
 
-    let ai_enabled = config
-        .get("ai")
+    let ai_settings = config.get("ai");
+    let ai_enabled = ai_settings
         .and_then(|value| value.get("enabled"))
         .and_then(toml::Value::as_bool)
         .unwrap_or(false);
+    let ai_base_url = ai_settings
+        .and_then(|value| value.get("base_url"))
+        .and_then(toml::Value::as_str)
+        .unwrap_or("https://api.deepseek.com");
+    let ai_model = ai_settings
+        .and_then(|value| value.get("model"))
+        .and_then(toml::Value::as_str)
+        .unwrap_or("deepseek-chat");
+    let ai_max_tokens = ai_settings
+        .and_then(|value| value.get("max_tokens"))
+        .and_then(toml::Value::as_integer)
+        .unwrap_or(220)
+        .clamp(1, 512) as u32;
     let provider: Option<Arc<dyn IntentProvider>> = if ai_enabled {
-        match ProviderConfig::from_environment()
+        match ProviderConfig::from_environment_with_defaults(ai_base_url, ai_model, ai_max_tokens)
             .and_then(|settings| OpenAiCompatibleProvider::new(settings).ok())
         {
             Some(client) => {
-                let _ = events.send(UiEvent::Activity("Optional AI provider enabled.".into()));
+                let _ = events.send(UiEvent::Activity(
+                    "Fornecedor de IA opcional ativado.".into(),
+                ));
                 Some(Arc::new(client))
             }
             None => {
                 let _ = events.send(UiEvent::Activity(
-                    "AI is enabled in settings, but AVC_API_KEY is missing or the provider configuration is invalid."
+                    "A IA está ativa nas definições, mas falta AVC_API_KEY ou a configuração do fornecedor é inválida."
                         .into(),
                 ));
                 None
@@ -222,14 +243,16 @@ fn run_worker(command_rx: Receiver<UserCommand>, events: Sender<UiEvent>) {
         ptt_rx
     } else {
         let _ = events.send(UiEvent::Activity(
-            "Push-to-talk is disabled until a local Whisper model is installed. Restart AVC after downloading the model.".into(),
+            "O controlo por voz está desativado até instalares um modelo Whisper local. Reinicia o AVC depois de transferires o modelo.".into(),
         ));
         never()
     };
 
-    let _ = events.send(UiEvent::Status("Ready · hold Right Ctrl to speak".into()));
+    let _ = events.send(UiEvent::Status(
+        "Pronto · mantém Ctrl direito premido para falar".into(),
+    ));
     let _ = events.send(UiEvent::Activity(format!(
-        "Logs directory: {}",
+        "Pasta de registos: {}",
         logs_dir.display()
     )));
 
@@ -242,7 +265,7 @@ fn run_worker(command_rx: Receiver<UserCommand>, events: Sender<UiEvent>) {
                     if let Some(stored) = stored
                         && !context.active.swap(true, Ordering::SeqCst)
                     {
-                        let _ = events.send(UiEvent::Status("Executing confirmed action…".into()));
+                        let _ = events.send(UiEvent::Status("A executar a ação confirmada…".into()));
                         execute_plan(stored, true, context.clone());
                     }
                 }
@@ -250,23 +273,23 @@ fn run_worker(command_rx: Receiver<UserCommand>, events: Sender<UiEvent>) {
                     context.pending.lock().take();
                     context.pending_question.lock().take();
                     let _ = events.send(UiEvent::ClearPending);
-                    let _ = events.send(UiEvent::Status("Ready".into()));
-                    let _ = events.send(UiEvent::Activity("Pending request dismissed.".into()));
+                    let _ = events.send(UiEvent::Status("Pronto".into()));
+                    let _ = events.send(UiEvent::Activity("Pedido pendente descartado.".into()));
                 }
                 Ok(UserCommand::Stop) => {
                     context.engine.cancel.cancel();
                     context.pending.lock().take();
                     context.pending_question.lock().take();
                     let _ = events.send(UiEvent::ClearPending);
-                    let _ = events.send(UiEvent::Status("Cancellation requested".into()));
-                    let _ = events.send(UiEvent::Activity("User requested cancellation.".into()));
+                    let _ = events.send(UiEvent::Status("Cancelamento solicitado".into()));
+                    let _ = events.send(UiEvent::Activity("O utilizador pediu o cancelamento.".into()));
                 }
                 Err(_) => break,
             },
             recv(ptt_rx) -> message => match message {
                 Ok(PttEvent::RecordingStarted) => {
                     let _ = events.send(UiEvent::Recording(true));
-                    let _ = events.send(UiEvent::Status("Listening… release Right Ctrl to send".into()));
+                    let _ = events.send(UiEvent::Status("A ouvir… larga Ctrl direito para enviar".into()));
                 }
                 Ok(PttEvent::RecordingStopped(samples)) => {
                     let _ = events.send(UiEvent::Recording(false));
@@ -275,12 +298,12 @@ fn run_worker(command_rx: Receiver<UserCommand>, events: Sender<UiEvent>) {
                             Ok(transcript) => process_text(transcript, &context),
                             Err(error) => {
                                 let _ = events.send(UiEvent::Error(error.to_string()));
-                                let _ = events.send(UiEvent::Status("Ready".into()));
+                                let _ = events.send(UiEvent::Status("Pronto".into()));
                             }
                         }
                     } else {
                         let _ = events.send(UiEvent::Error(format!(
-                            "Whisper model is missing. Download ggml-small.bin into {} to enable voice input.",
+                            "Falta o modelo Whisper. Transfere ggml-small.bin para {} para ativar a entrada de voz.",
                             models_dir.display()
                         )));
                     }
@@ -303,7 +326,7 @@ fn process_text(text: String, worker: &WorkerContext) {
     let _ = worker.events.send(UiEvent::Transcript(transcript.clone()));
     let _ = worker
         .events
-        .send(UiEvent::Activity(format!("Command: {transcript}")));
+        .send(UiEvent::Activity(format!("Comando: {transcript}")));
 
     if let Some(local_plan) = avc_core::parse_local(&transcript)
         && local_plan
@@ -317,16 +340,16 @@ fn process_text(text: String, worker: &WorkerContext) {
         let _ = worker.events.send(UiEvent::ClearPending);
         let _ = worker
             .events
-            .send(UiEvent::Status("Cancellation requested by voice".into()));
-        let _ = worker
-            .events
-            .send(UiEvent::Activity("Voice stop command received.".into()));
+            .send(UiEvent::Status("Cancelamento pedido por voz".into()));
+        let _ = worker.events.send(UiEvent::Activity(
+            "Comando de paragem por voz recebido.".into(),
+        ));
         return;
     }
 
     if worker.active.swap(true, Ordering::SeqCst) {
         let _ = worker.events.send(UiEvent::Activity(
-            "A task is already running. Say 'para' or use Stop.".into(),
+            "Já existe uma tarefa em execução. Diz «para» ou usa o botão Parar.".into(),
         ));
         return;
     }
@@ -334,7 +357,7 @@ fn process_text(text: String, worker: &WorkerContext) {
     if worker.pending.lock().take().is_some() {
         let _ = worker.events.send(UiEvent::ClearPending);
         let _ = worker.events.send(UiEvent::Activity(
-            "A new request discarded the previous unconfirmed action.".into(),
+            "Um novo pedido descartou a ação anterior ainda não confirmada.".into(),
         ));
     }
     worker.engine.cancel.reset();
@@ -367,7 +390,7 @@ fn process_text(text: String, worker: &WorkerContext) {
                         ),
                         &execution_context,
                     ),
-                    None => Err("A follow-up answer requires an enabled AI provider.".into()),
+                    None => Err("Uma resposta de seguimento requer um fornecedor de IA ativo.".into()),
                 }
             } else {
                 worker
@@ -381,23 +404,23 @@ fn process_text(text: String, worker: &WorkerContext) {
                 Err(error) => {
                     let _ = worker.events.send(UiEvent::Error(error));
                     worker.active.store(false, Ordering::SeqCst);
-                    let _ = worker.events.send(UiEvent::Status("Ready".into()));
+                    let _ = worker.events.send(UiEvent::Status("Pronto".into()));
                     return;
                 }
             };
             if let Err(reason) = plan.validate_shape(worker.engine.policy.max_actions) {
                 let _ = worker.events.send(UiEvent::Error(reason.into()));
                 worker.active.store(false, Ordering::SeqCst);
-                let _ = worker.events.send(UiEvent::Status("Ready".into()));
+                let _ = worker.events.send(UiEvent::Status("Pronto".into()));
                 return;
             }
 
             if let Some(action) = plan.actions.iter().find(|action| !WindowsExecutor::supports(action)) {
                 let _ = worker.events.send(UiEvent::Error(format!(
-                    "This action is not available in the current release: {action:?}"
+                    "Esta ação ainda não está disponível nesta versão: {action:?}"
                 )));
                 worker.active.store(false, Ordering::SeqCst);
-                let _ = worker.events.send(UiEvent::Status("Ready".into()));
+                let _ = worker.events.send(UiEvent::Status("Pronto".into()));
                 return;
             }
 
@@ -409,7 +432,7 @@ fn process_text(text: String, worker: &WorkerContext) {
                 let _ = worker.events.send(UiEvent::Question(question.clone()));
                 let _ = worker
                     .events
-                    .send(UiEvent::Status("Waiting for your reply".into()));
+                    .send(UiEvent::Status("À espera da tua resposta".into()));
                 worker.active.store(false, Ordering::SeqCst);
                 return;
             }
@@ -427,11 +450,11 @@ fn process_text(text: String, worker: &WorkerContext) {
                     context: execution_context,
                 });
                 let _ = worker.events.send(UiEvent::ConfirmationRequired(format!(
-                    "Review the exact action below. It will not run until you confirm:\n{preview}"
+                    "Revê a ação apresentada abaixo. Não será executada sem a tua confirmação:\n{preview}"
                 )));
                 let _ = worker
                     .events
-                    .send(UiEvent::Status("Waiting for confirmation".into()));
+                    .send(UiEvent::Status("À espera de confirmação".into()));
                 worker.active.store(false, Ordering::SeqCst);
                 return;
             }
@@ -449,17 +472,17 @@ fn process_text(text: String, worker: &WorkerContext) {
                     if let Some(response) = report.response {
                         let _ = worker.events.send(UiEvent::Response(response));
                     }
-                    let status = if report.cancelled { "Cancelled" } else { "Ready" };
+                    let status = if report.cancelled { "Cancelado" } else { "Pronto" };
                     let _ = worker.events.send(UiEvent::Status(status.into()));
                 }
                 Err(EngineError::Cancelled) => {
-                    let _ = worker.events.send(UiEvent::Status("Cancelled".into()));
+                    let _ = worker.events.send(UiEvent::Status("Cancelado".into()));
                 }
                 Err(error) => {
                     let _ = worker.events.send(UiEvent::Error(error.to_string()));
                     let _ = worker
                         .events
-                        .send(UiEvent::Status("Action not completed".into()));
+                        .send(UiEvent::Status("Ação não concluída".into()));
                 }
             }
             worker.active.store(false, Ordering::SeqCst);
@@ -482,17 +505,17 @@ fn execute_plan(stored: PendingPlan, confirmed: bool, worker: WorkerContext) {
                     }
                     let _ = worker
                         .events
-                        .send(UiEvent::Response("Confirmed action finished.".into()));
-                    let _ = worker.events.send(UiEvent::Status("Ready".into()));
+                        .send(UiEvent::Response("A ação confirmada terminou.".into()));
+                    let _ = worker.events.send(UiEvent::Status("Pronto".into()));
                 }
                 Err(EngineError::Cancelled) => {
-                    let _ = worker.events.send(UiEvent::Status("Cancelled".into()));
+                    let _ = worker.events.send(UiEvent::Status("Cancelado".into()));
                 }
                 Err(error) => {
                     let _ = worker.events.send(UiEvent::Error(error.to_string()));
                     let _ = worker
                         .events
-                        .send(UiEvent::Status("Action not completed".into()));
+                        .send(UiEvent::Status("Ação não concluída".into()));
                 }
             }
             worker.active.store(false, Ordering::SeqCst);

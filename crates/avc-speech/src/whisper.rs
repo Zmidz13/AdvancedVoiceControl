@@ -12,7 +12,7 @@ impl WhisperRecognizer {
     pub fn load(model_path: &Path, language: &str, threads: i32) -> Result<Self> {
         if !model_path.is_file() {
             anyhow::bail!(
-                "Whisper model not found at {}. Download a GGML model first.",
+                "Modelo Whisper não encontrado em {}. Transfere primeiro um modelo GGML.",
                 model_path.display()
             );
         }
@@ -20,7 +20,7 @@ impl WhisperRecognizer {
             model_path.to_string_lossy().as_ref(),
             WhisperContextParameters::default(),
         )
-        .context("Could not initialise the local Whisper model.")?;
+        .context("Não foi possível inicializar o modelo Whisper local.")?;
         Ok(Self {
             context,
             language: language.to_owned(),
@@ -30,12 +30,12 @@ impl WhisperRecognizer {
 
     pub fn transcribe(&self, samples_16khz_mono: &[f32]) -> Result<String> {
         if samples_16khz_mono.len() < 5_600 {
-            anyhow::bail!("Utterance is too short to transcribe.");
+            anyhow::bail!("O áudio é demasiado curto para ser transcrito.");
         }
         let mut state = self
             .context
             .create_state()
-            .context("Could not create Whisper state.")?;
+            .context("Não foi possível criar o estado do Whisper.")?;
         let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
         if self.language != "auto" {
             params.set_language(Some(&self.language));
@@ -48,7 +48,7 @@ impl WhisperRecognizer {
         params.set_no_context(true);
         state
             .full(params, samples_16khz_mono)
-            .context("Whisper transcription failed.")?;
+            .context("A transcrição do Whisper falhou.")?;
         let transcript = state
             .as_iter()
             .map(|segment| segment.to_string())
@@ -56,7 +56,7 @@ impl WhisperRecognizer {
             .join(" ");
         let transcript = transcript.trim().to_owned();
         if transcript.is_empty() {
-            anyhow::bail!("No speech was recognised.");
+            anyhow::bail!("Não foi detetada fala no áudio.");
         }
         Ok(transcript)
     }

@@ -12,6 +12,23 @@ pub struct CaptureSession {
     source_rate: u32,
 }
 
+/// Returns available input devices, with the system default listed first.
+pub fn list_input_devices() -> Result<Vec<String>> {
+    let host = cpal::default_host();
+    let default_name = host.default_input_device().map(|device| device.to_string());
+    let mut names = host
+        .input_devices()?
+        .map(|device| device.to_string())
+        .collect::<Vec<_>>();
+    names.sort_by_key(|name| name.to_lowercase());
+    names.dedup_by(|left, right| left.eq_ignore_ascii_case(right));
+    if let Some(default_name) = default_name {
+        names.retain(|name| !name.eq_ignore_ascii_case(&default_name));
+        names.insert(0, default_name);
+    }
+    Ok(names)
+}
+
 impl CaptureSession {
     /// Opens the microphone only for the lifetime of this session.
     pub fn start(preferred_device: &str) -> Result<Self> {
@@ -23,10 +40,10 @@ impl CaptureSession {
                 .find(|candidate| candidate.to_string().eq_ignore_ascii_case(preferred_device))
                 .or_else(|| host.default_input_device())
         }
-        .context("No input microphone was found.")?;
+        .context("Não foi encontrado nenhum microfone de entrada.")?;
         let supported = device
             .default_input_config()
-            .context("The microphone has no default input format.")?;
+            .context("O microfone não tem um formato de entrada predefinido.")?;
         let sample_format = supported.sample_format();
         let config: StreamConfig = supported.into();
         let channels = config.channels as usize;
@@ -64,11 +81,11 @@ impl CaptureSession {
                 on_error,
                 None,
             )?,
-            other => anyhow::bail!("Unsupported microphone sample format: {other:?}"),
+            other => anyhow::bail!("Formato de amostra do microfone não suportado: {other:?}"),
         };
         stream
             .play()
-            .context("Could not start microphone capture.")?;
+            .context("Não foi possível iniciar a captação do microfone.")?;
         tracing::info!(device = %device.to_string(), source_rate, channels, "Push-to-talk microphone opened");
         Ok(Self {
             stream: Some(stream),

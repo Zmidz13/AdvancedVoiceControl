@@ -121,15 +121,17 @@ impl WindowsExecutor {
                     candidate.is_file()
                 }
             })
-            .ok_or_else(|| format!("Could not find an installed executable for {app}."))?;
+            .ok_or_else(|| {
+                format!("Não foi possível encontrar um executável instalado para {app}.")
+            })?;
         Command::new(&executable).spawn().map_err(|error| {
             format!(
-                "Could not launch {app} at {}: {error}",
+                "Não foi possível abrir {app} em {}: {error}",
                 executable.display()
             )
         })?;
         Ok(ActionOutcome {
-            summary: format!("Launch request sent to {app}."),
+            summary: format!("Pedido para abrir {app} enviado."),
             verified: false,
         })
     }
@@ -169,7 +171,7 @@ impl WindowsExecutor {
         }
         if !open_if_missing {
             return Err(
-                "A browser window must be focused for this tab action; nothing was changed.".into(),
+                "É necessário ter uma janela do navegador em primeiro plano para esta ação. Nada foi alterado.".into(),
             );
         }
         Self::launch(&self.default_browser)?;
@@ -180,7 +182,7 @@ impl WindowsExecutor {
         if is_browser(&current) {
             Ok(())
         } else {
-            Err("Could not verify that a browser window received focus; no browser shortcut was sent.".into())
+            Err("Não foi possível confirmar o foco da janela do navegador. Nenhum atalho foi enviado.".into())
         }
     }
 
@@ -194,21 +196,21 @@ impl WindowsExecutor {
         self.ensure_browser(open_if_missing)?;
         Self::combo(modifiers, key);
         Ok(ActionOutcome {
-            summary: format!("Browser shortcut sent: {label}."),
+            summary: format!("Atalho do navegador enviado: {label}."),
             verified: false,
         })
     }
 
     fn open_url(url: &str) -> Result<ActionOutcome, String> {
         if !(url.starts_with("https://") || url.starts_with("http://")) {
-            return Err("Only HTTP and HTTPS URLs are accepted.".into());
+            return Err("Só são aceites endereços HTTP e HTTPS.".into());
         }
         Command::new("rundll32.exe")
             .args(["url.dll,FileProtocolHandler", url])
             .spawn()
-            .map_err(|error| format!("Could not open URL: {error}"))?;
+            .map_err(|error| format!("Não foi possível abrir o endereço: {error}"))?;
         Ok(ActionOutcome {
-            summary: format!("Handed URL to the default browser: {url}"),
+            summary: format!("Endereço enviado para o navegador predefinido: {url}"),
             verified: false,
         })
     }
@@ -230,7 +232,7 @@ impl WindowsExecutor {
             thread::sleep(Duration::from_millis(45));
         }
         Ok(ActionOutcome {
-            summary: "Scroll action completed.".into(),
+            summary: "Deslocamento concluído.".into(),
             verified: false,
         })
     }
@@ -249,10 +251,10 @@ impl WindowsExecutor {
         }
         let ok = unsafe { SetCursorPos(point.x, point.y) };
         if ok == 0 {
-            return Err("Windows rejected the cursor movement.".into());
+            return Err("O Windows recusou o movimento do cursor.".into());
         }
         Ok(ActionOutcome {
-            summary: "Pointer moved.".into(),
+            summary: "Cursor movido.".into(),
             verified: true,
         })
     }
@@ -274,12 +276,12 @@ impl WindowsExecutor {
             };
         if !matches {
             return Err(format!(
-                "The foreground window does not appear to be {app}; nothing was closed."
+                "A janela em primeiro plano não parece pertencer a {app}. Nada foi fechado."
             ));
         }
         Self::combo(&[VK_MENU], VK_F4);
         Ok(ActionOutcome {
-            summary: format!("Close shortcut sent to the foreground {app} window."),
+            summary: format!("Atalho para fechar enviado à janela de {app} em primeiro plano."),
             verified: false,
         })
     }
@@ -319,28 +321,28 @@ impl ActionExecutor for WindowsExecutor {
     ) -> Result<ActionOutcome, String> {
         cancel.check().map_err(|error| error.to_string())?;
         match action {
-            Action::Stop => { cancel.cancel(); Ok(ActionOutcome { summary: "Cancellation requested.".into(), verified: true }) }
+            Action::Stop => { cancel.cancel(); Ok(ActionOutcome { summary: "Cancelamento solicitado.".into(), verified: true }) }
             Action::OpenApp { app } => Self::launch(app),
             Action::CloseApp { app } => Self::close_foreground(app),
             Action::VolumeUp { steps } => {
                 for _ in 0..(*steps).clamp(1, 10) { Self::key(VK_VOLUME_UP); }
-                Ok(ActionOutcome { summary: "System volume increased.".into(), verified: false })
+                Ok(ActionOutcome { summary: "Volume do sistema aumentado.".into(), verified: false })
             }
             Action::VolumeDown { steps } => {
                 for _ in 0..(*steps).clamp(1, 10) { Self::key(VK_VOLUME_DOWN); }
-                Ok(ActionOutcome { summary: "System volume decreased.".into(), verified: false })
+                Ok(ActionOutcome { summary: "Volume do sistema reduzido.".into(), verified: false })
             }
             Action::VolumeMute => {
                 Self::key(VK_VOLUME_MUTE);
-                Ok(ActionOutcome { summary: "System mute toggled.".into(), verified: false })
+                Ok(ActionOutcome { summary: "Estado de silêncio do sistema alternado.".into(), verified: false })
             }
-            Action::BrowserNewTab => self.browser_shortcut(&[VK_CONTROL], b'T' as u16, "new tab", true),
-            Action::BrowserCloseTab => self.browser_shortcut(&[VK_CONTROL], b'W' as u16, "close tab", false),
-            Action::BrowserNextTab => self.browser_shortcut(&[VK_CONTROL], VK_TAB, "next tab", false),
-            Action::BrowserPreviousTab => self.browser_shortcut(&[VK_CONTROL, VK_SHIFT], VK_TAB, "previous tab", false),
+            Action::BrowserNewTab => self.browser_shortcut(&[VK_CONTROL], b'T' as u16, "nova aba", true),
+            Action::BrowserCloseTab => self.browser_shortcut(&[VK_CONTROL], b'W' as u16, "fechar separador", false),
+            Action::BrowserNextTab => self.browser_shortcut(&[VK_CONTROL], VK_TAB, "separador seguinte", false),
+            Action::BrowserPreviousTab => self.browser_shortcut(&[VK_CONTROL, VK_SHIFT], VK_TAB, "separador anterior", false),
             Action::BrowserGoToTab { index } => {
-                if !(1..=9).contains(index) { return Err("Tab index must be between 1 and 9.".into()); }
-                self.browser_shortcut(&[VK_CONTROL], b'0' as u16 + u16::from(*index), "select tab", false)
+                if !(1..=9).contains(index) { return Err("O número do separador tem de estar entre 1 e 9.".into()); }
+                self.browser_shortcut(&[VK_CONTROL], b'0' as u16 + u16::from(*index), "selecionar separador", false)
             }
             Action::BrowserOpenUrl { url } => Self::open_url(url),
             Action::BrowserSearch { query, engine } => {
@@ -349,7 +351,7 @@ impl ActionExecutor for WindowsExecutor {
                     "bing" => "https://www.bing.com/search?q=",
                     "youtube" => "https://www.youtube.com/results?search_query=",
                     "reddit" => "https://www.reddit.com/search/?q=",
-                    _ => return Err("Search engine is not supported.".into()),
+                    _ => return Err("O motor de pesquisa não é suportado.".into()),
                 };
                 Self::open_url(&format!("{base}{}", urlencoding::encode(query)))
             }
@@ -370,12 +372,12 @@ impl ActionExecutor for WindowsExecutor {
                     cancel.check().map_err(|error| error.to_string())?;
                     thread::sleep(Duration::from_millis(25));
                 }
-                Ok(ActionOutcome { summary: "Wait completed.".into(), verified: true })
+                Ok(ActionOutcome { summary: "Espera concluída.".into(), verified: true })
             }
-            Action::TypeText { .. } => Err("Text entry is not enabled until the Unicode input and focus-safety layer is complete.".into()),
-            Action::AskUser { question } => Err(format!("User input is required: {question}")),
+            Action::TypeText { .. } => Err("A escrita de texto só será ativada quando a camada de entrada Unicode e proteção de foco estiver concluída.".into()),
+            Action::AskUser { question } => Err(format!("É necessária uma resposta do utilizador: {question}")),
             Action::DeleteFile { .. } | Action::SendMessage { .. } | Action::Shutdown | Action::Restart =>
-                Err("This high-impact action is not implemented in the current release.".into()),
+                Err("Esta ação de alto impacto ainda não está implementada nesta versão.".into()),
         }
     }
 }

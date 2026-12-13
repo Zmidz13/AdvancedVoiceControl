@@ -56,6 +56,14 @@ Não publiques o ficheiro .env. O AVC funciona sem uma chave de API. A interpret
 
 Ctrl esquerdo não ativa o push-to-talk.
 
+## Definições da aplicação
+
+A página **Definições** permite escolher o microfone, o idioma de reconhecimento, o número de threads, o fornecedor/modelo de IA, o navegador predefinido, o limite de ações e o arranque minimizado. A lista de microfones pode ser atualizada sem reiniciar.
+
+As alterações são guardadas em `%LOCALAPPDATA%\AdvancedVoiceControl\config\settings.toml`. Como o motor de áudio e o fornecedor são inicializados no arranque, fecha e volta a abrir a aplicação depois de guardar.
+
+A chave API permanece no ficheiro `.env` e nunca é apresentada na interface. As variáveis `AVC_MODEL` e `AVC_API_BASE_URL`, quando definidas no ambiente, têm prioridade sobre os campos correspondentes das definições.
+
 ## Segurança
 
 A saída do modelo é tratada como entrada não fidedigna. O modelo não pode executar comandos arbitrários, PowerShell ou aceder diretamente ao sistema de ficheiros. Cada ação passa por validação, limites de execução e política de confirmação. Ações não suportadas ou ambíguas falham de forma explícita.

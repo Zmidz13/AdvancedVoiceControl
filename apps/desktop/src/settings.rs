@@ -1,0 +1,316 @@
+use std::{fs, path::Path};
+
+use toml::Value;
+
+const DEFAULT_CONFIG: &str = include_str!("../../../config/default.toml");
+
+#[derive(Clone, Debug)]
+pub struct AppSettings {
+    pub start_minimized: bool,
+    pub input_device: String,
+    pub speech_language: String,
+    pub speech_threads: u8,
+    pub ai_enabled: bool,
+    pub ai_model: String,
+    pub ai_base_url: String,
+    pub default_browser: String,
+    pub max_actions: u8,
+}
+
+impl Default for AppSettings {
+    fn default() -> Self {
+        Self {
+            start_minimized: false,
+            input_device: String::new(),
+            speech_language: "pt".into(),
+            speech_threads: 6,
+            ai_enabled: false,
+            ai_model: "deepseek-chat".into(),
+            ai_base_url: "https://api.deepseek.com".into(),
+            default_browser: "brave".into(),
+            max_actions: 12,
+        }
+    }
+}
+
+impl AppSettings {
+    pub fn load(path: &Path) -> Self {
+        let document = fs::read_to_string(path)
+            .ok()
+            .and_then(|raw| toml::from_str::<Value>(&raw).ok())
+            .or_else(|| toml::from_str::<Value>(DEFAULT_CONFIG).ok());
+
+        document
+            .as_ref()
+            .map(Self::from_document)
+            .unwrap_or_default()
+    }
+
+    fn from_document(document: &Value) -> Self {
+        let defaults = Self::default();
+        Self {
+            start_minimized: read_bool(document, "app", "start_minimized")
+                .unwrap_or(defaults.start_minimized),
+            input_device: read_string(document, "audio", "input_device")
+                .unwrap_or(defaults.input_device),
+            speech_language: read_string(document, "speech", "language")
+                .unwrap_or(defaults.speech_language),
+            speech_threads: read_integer(document, "speech", "threads")
+                .unwrap_or(defaults.speech_threads as i64)
+                .clamp(1, 16) as u8,
+            ai_enabled: read_bool(document, "ai", "enabled").unwrap_or(defaults.ai_enabled),
+            ai_model: read_string(document, "ai", "model").unwrap_or(defaults.ai_model),
+            ai_base_url: read_string(document, "ai", "base_url").unwrap_or(defaults.ai_base_url),
+            default_browser: read_string(document, "browser", "default")
+                .unwrap_or(defaults.default_browser),
+            max_actions: read_integer(document, "agent", "max_actions")
+                .unwrap_or(defaults.max_actions as i64)
+                .clamp(1, 24) as u8,
+        }
+    }
+
+    pub fn save(&self, path: &Path) -> Result<(), String> {
+        self.validate()?;
+        let mut document = if path.exists() {
+            let raw = fs::read_to_string(path)
+                .map_err(|error| format!("Não foi possível ler as definições atuais: {error}"))?;
+            toml::from_str::<Value>(&raw).map_err(|error| {
+                format!("O ficheiro de definições contém TOML inválido: {error}")
+            })?
+        } else {
+            toml::from_str::<Value>(DEFAULT_CONFIG)
+                .map_err(|error| format!("As definições predefinidas são inválidas: {error}"))?
+        };
+
+        set_value(
+            &mut document,
+            "app",
+            "start_minimized",
+            Value::Boolean(self.start_minimized),
+        )?;
+        set_value(
+            &mut document,
+            "audio",
+            "input_device",
+            Value::String(self.input_device.clone()),
+        )?;
+        set_value(
+            &mut document,
+            "speech",
+            "language",
+            Value::String(self.speech_language.clone()),
+        )?;
+        set_value(
+            &mut document,
+            "speech",
+            "threads",
+            Value::Integer(self.speech_threads.clamp(1, 16) as i64),
+        )?;
+        set_value(
+            &mut document,
+            "ai",
+            "enabled",
+            Value::Boolean(self.ai_enabled),
+        )?;
+        set_value(
+            &mut document,
+            "ai",
+            "model",
+            Value::String(self.ai_model.trim().to_owned()),
+        )?;
+        set_value(
+            &mut document,
+            "ai",
+            "base_url",
+            Value::String(self.ai_base_url.trim().trim_end_matches('/').to_owned()),
+        )?;
+        set_value(
+            &mut document,
+            "browser",
+            "default",
+            Value::String(self.default_browser.clone()),
+        )?;
+        set_value(
+            &mut document,
+            "agent",
+            "max_actions",
+            Value::Integer(self.max_actions.clamp(1, 24) as i64),
+        )?;
+
+        let serialized = toml::to_string_pretty(&document)
+            .map_err(|error| format!("Não foi possível serializar as definições: {error}"))?;
+        let parent = path
+            .parent()
+            .ok_or_else(|| "O caminho das definições não é válido.".to_owned())?;
+        fs::create_dir_all(parent)
+            .map_err(|error| format!("Não foi possível criar a pasta das definições: {error}"))?;
+
+        let temporary = path.with_extension("toml.tmp");
+        let backup = path.with_extension("toml.bak");
+        fs::write(&temporary, serialized)
+            .map_err(|error| format!("Não foi possível guardar o ficheiro temporário: {error}"))?;
+
+        if path.exists() {
+            let _ = fs::remove_file(&backup);
+            if let Err(error) = fs::rename(path, &backup) {
+                let _ = fs::remove_file(&temporary);
+                return Err(format!(
+                    "Não foi possível preparar a substituição das definições: {error}"
+                ));
+            }
+        }
+
+        if let Err(error) = fs::rename(&temporary, path) {
+            if backup.exists() {
+                let _ = fs::rename(&backup, path);
+            }
+            let _ = fs::remove_file(&temporary);
+            return Err(format!(
+                "Não foi possível finalizar a gravação das definições: {error}"
+            ));
+        }
+
+        if backup.exists() {
+            let _ = fs::remove_file(backup);
+        }
+        Ok(())
+    }
+
+    fn validate(&self) -> Result<(), String> {
+        if self.ai_enabled {
+            if self.ai_model.trim().is_empty() {
+                return Err("Indica o nome do modelo de IA.".into());
+            }
+            let base_url = self.ai_base_url.trim().trim_end_matches('/');
+            let local_http = is_local_http(base_url);
+            if !base_url.starts_with("https://") && !local_http {
+                return Err(
+                    "O endereço do fornecedor de IA tem de usar HTTPS (exceto localhost).".into(),
+                );
+            }
+        }
+        if !["brave", "chrome", "edge", "firefox"].contains(&self.default_browser.as_str()) {
+            return Err("O navegador predefinido selecionado não é suportado.".into());
+        }
+        Ok(())
+    }
+}
+
+fn is_local_http(url: &str) -> bool {
+    ["http://127.0.0.1", "http://localhost"]
+        .iter()
+        .any(|prefix| {
+            url.strip_prefix(prefix).is_some_and(|suffix| {
+                suffix.is_empty() || suffix.starts_with(':') || suffix.starts_with('/')
+            })
+        })
+}
+
+fn read_value<'a>(document: &'a Value, table: &str, key: &str) -> Option<&'a Value> {
+    document.get(table)?.get(key)
+}
+
+fn read_string(document: &Value, table: &str, key: &str) -> Option<String> {
+    read_value(document, table, key)?
+        .as_str()
+        .map(str::to_owned)
+}
+
+fn read_bool(document: &Value, table: &str, key: &str) -> Option<bool> {
+    read_value(document, table, key)?.as_bool()
+}
+
+fn read_integer(document: &Value, table: &str, key: &str) -> Option<i64> {
+    read_value(document, table, key)?.as_integer()
+}
+
+fn set_value(document: &mut Value, table: &str, key: &str, value: Value) -> Result<(), String> {
+    let root = document
+        .as_table_mut()
+        .ok_or_else(|| "A raiz do ficheiro de definições não é uma tabela TOML.".to_owned())?;
+    let section = root
+        .entry(table.to_owned())
+        .or_insert_with(|| Value::Table(Default::default()));
+    let section = section
+        .as_table_mut()
+        .ok_or_else(|| format!("A secção [{table}] não é uma tabela TOML."))?;
+    section.insert(key.to_owned(), value);
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_defaults_from_the_application_config() {
+        let settings =
+            AppSettings::from_document(&toml::from_str::<Value>(DEFAULT_CONFIG).unwrap());
+        assert_eq!(settings.speech_language, "pt");
+        assert_eq!(settings.speech_threads, 6);
+        assert_eq!(settings.default_browser, "brave");
+        assert!(!settings.ai_enabled);
+    }
+
+    #[test]
+    fn saves_and_reloads_user_settings() {
+        let path = std::env::temp_dir().join(format!("avc-settings-{}.toml", std::process::id()));
+        let settings = AppSettings {
+            start_minimized: true,
+            input_device: "Microphone test".into(),
+            speech_language: "en".into(),
+            speech_threads: 8,
+            ai_enabled: true,
+            default_browser: "chrome".into(),
+            max_actions: 18,
+            ..AppSettings::default()
+        };
+        let existing = DEFAULT_CONFIG.replace("port = 8765", "port = 9876");
+        fs::write(&path, existing).unwrap();
+
+        settings.save(&path).unwrap();
+        let loaded = AppSettings::load(&path);
+        let persisted = fs::read_to_string(&path).unwrap();
+        let document: Value = toml::from_str(&persisted).unwrap();
+        assert_eq!(
+            document
+                .get("remote")
+                .and_then(|section| section.get("port"))
+                .and_then(Value::as_integer),
+            Some(9876),
+        );
+        assert!(loaded.start_minimized);
+        assert_eq!(loaded.input_device, "Microphone test");
+        assert_eq!(loaded.speech_language, "en");
+        assert_eq!(loaded.speech_threads, 8);
+        assert!(loaded.ai_enabled);
+        assert_eq!(loaded.default_browser, "chrome");
+        assert_eq!(loaded.max_actions, 18);
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn rejects_insecure_remote_ai_endpoints() {
+        let settings = AppSettings {
+            ai_enabled: true,
+            ai_base_url: "http://example.com".into(),
+            ..AppSettings::default()
+        };
+        assert!(settings.validate().is_err());
+    }
+
+    #[test]
+    fn rejects_hosts_that_only_start_with_localhost_names() {
+        for ai_base_url in [
+            "http://localhost.attacker.test",
+            "http://127.0.0.1.evil.test",
+        ] {
+            let settings = AppSettings {
+                ai_enabled: true,
+                ai_base_url: ai_base_url.into(),
+                ..AppSettings::default()
+            };
+            assert!(settings.validate().is_err());
+        }
+    }
+}
