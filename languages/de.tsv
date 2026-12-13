@@ -1,0 +1,175 @@
+Visão geral	Übersicht
+Atividade	Aktivität
+Definições	Einstellungen
+A tua voz, sob controlo.	Sprachsteuerung
+Uma forma simples e capaz de controlar o teu computador.	Steuere deinen Computer per Sprache.
+Modo escuro	Dunkler Modus
+Guardar definições	Speichern
+Escreve um comando…	Befehl eingeben…
+Enviar	Senden
+Parar	Stopp
+ATIVIDADE RECENTE	LETZTE AKTIVITÄTEN
+AÇÕES RÁPIDAS	SCHNELLAKTIONEN
+ÁREA DE TRABALHO	ARBEITSBEREICH
+Pronto quando precisares.	Bereit.
+Histórico de execução	Aufgabenverlauf
+ENTRADA DE VOZ	SPRACHEINGABE
+INTELIGÊNCIA ARTIFICIAL	KÜNSTLICHE INTELLIGENZ
+PRIVACIDADE	DATENSCHUTZ
+COMPORTAMENTO	VERHALTEN
+Assistente	Assistent
+Comandos	Befehle
+Idioma da interface	Anzeigesprache
+Voz e atalhos	Sprache und Tasten
+Modelos	Modelle
+Preferências	Optionen
+Pronto para ouvir	Bereit zum Zuhören
+A ouvir…	Höre zu…
+Escreve um pedido	Anfrage eingeben
+Mantém premido para falar	Zum Sprechen gedrückt halten
+Larga o atalho para enviar	Zum Senden loslassen
+Configurar voz	Sprache einrichten
+Ctrl direito	Strg rechts
+Desativado	Deaktiviert
+Microfone	Mikrofon
+Em espera	Inaktiv
+Ativo	Aktiv
+A iniciar…	Startet…
+Paragem de emergência	Notstopp
+No dispositivo	Auf diesem Gerät
+IA configurada	KI eingerichtet
+Sem telemetria	Keine Telemetrie
+Último pedido	Letzte Anfrage
+Resultado	Ergebnis
+Experimenta um comando	Befehl ausprobieren
+Ver todos	Alle anzeigen
+Atividade recente	Letzte Aktivitäten
+Nesta sessão	Diese Sitzung
+Limpar histórico	Verlauf löschen
+Ainda não há atividade.	Noch keine Aktivitäten.
+Pesquisar comandos…	Befehle suchen…
+Escolhe um exemplo para o rever antes de enviar.	Wähle ein Beispiel und prüfe es vor dem Senden.
+Nenhum comando encontrado.	Keine passenden Befehle.
+Usar exemplo	Übernehmen
+Som	Ton
+Aplicações	Apps
+Navegador	Browser
+Sistema	System
+Falar	Sprechen
+Parar tudo	Alles stoppen
+Premir para falar	Taste zum Sprechen
+Exemplos · RightCtrl, F8, Ctrl+Shift+K, Alt+Space. Evita atalhos de outras aplicações.	Nutze RightCtrl, F8 oder Ctrl+Shift+K. Vermeide bereits belegte Tasten.
+Atalhos em conflito ou inválidos	Ungültige oder doppelte Tastenkürzel
+Predefinição do Windows	Windows-Standard
+Atualizar	Aktualisieren
+Idioma de reconhecimento	Erkennungssprache
+Inglês	Englisch
+Espanhol	Spanisch
+Deteção automática	Automatisch erkennen
+Threads de processamento	CPU-Threads
+Nível do microfone	Mikrofonpegel
+Terminar teste	Test beenden
+Testar microfone · 5 segundos	Mikrofon testen · 5 Sekunden
+Whisper local	Lokales Whisper
+Tiny usa menos memória. Small privilegia a precisão. Depois da instalação funciona sem Internet.	Tiny braucht weniger Speicher. Small legt Wert auf Genauigkeit. Nach der Installation funktionieren beide offline.
+Instalado	Installiert
+Retomar	Fortsetzen
+Transferir	Herunterladen
+Pausar transferência	Download pausieren
+Ativar interpretação por IA	KI-Interpretation aktivieren
+Ler respostas informativas com a voz do Windows	Antworten mit der Windows-Stimme vorlesen
+Pedir esclarecimentos se houver dúvidas	Bei Unklarheiten nachfragen
+Serviços remotos recebem o texto e a aplicação ativa e podem ter custos. Modelos sugeridos sujeitos a disponibilidade.	Externe Dienste erhalten Text und den Namen der aktiven App. Es können Kosten entstehen. Modelle variieren.
+Modelo · indica o identificador disponível no serviço	Modell · ID des Anbieters eingeben
+Endereço do fornecedor	Anbieteradresse
+A chave é guardada no Windows para este endereço. O teste envia uma frase curta e pode ter custos.	Windows speichert den Schlüssel für diese URL. Der Test sendet eine kurze Anfrage und kann Kosten verursachen.
+Nova chave API	Neuer API-Schlüssel
+Guardar chave	Schlüssel speichern
+Remover chave	Schlüssel löschen
+Testar ligação	Verbindung testen
+Navegador predefinido	Standardbrowser
+Limite de ações por pedido	Aktionen pro Anfrage
+Iniciar minimizado	Minimiert starten
+A confirmação de ações sensíveis permanece sempre ativa.	Sensible Aktionen erfordern immer eine Bestätigung.
+Pesquisa externa: desativada	Externe Suche deaktiviert
+Telemetria: desativada	Telemetrie aus
+Retenção de áudio: desativada	Keine Audiospeicherung
+Controlo remoto: desativado por predefinição	Fernsteuerung standardmäßig deaktiviert
+Existem alterações por guardar.	Ungespeicherte Änderungen.
+As alterações entram em vigor no próximo arranque.	Für Änderungen am System neu starten.
+Definições guardadas. Fecha e volta a abrir a aplicação para aplicar as alterações.	Gespeichert. App neu starten, um Änderungen zu übernehmen.
+Erro	Fehler
+Confirmação	Bestätigung
+Pergunta	Frage
+Confirmar ação	Bestätigen
+Fechar	Schließen
+Grelha	Raster
+Cancelado	Abgebrochen
+Pronto	Bereit
+A transcrever…	Transkription…
+Ação não concluída	Aktion nicht abgeschlossen
+À espera da tua resposta	Warte auf Antwort
+À espera de confirmação	Warte auf Bestätigung
+Modelo Whisper local carregado.	Lokales Whisper-Modell geladen.
+Comandos por texto disponíveis	Textbefehle verfügbar
+Comando	Befehl
+O pedido foi cancelado.	Anfrage abgebrochen.
+Nenhum comando local correspondeu ao pedido e não há fornecedor de IA configurado.	Unbekannter Befehl. Probiere ein Beispiel oder richte einen KI-Anbieter ein.
+Volume do sistema aumentado.	Lautstärke erhöht.
+Volume do sistema reduzido.	Lautstärke verringert.
+Estado de silêncio do sistema alternado.	Stummschaltung umgeschaltet.
+Chave guardada.	Schlüssel gespeichert.
+Chave removida. Reinicia para desligar a sessão.	Schlüssel gelöscht. Zum Beenden der Sitzung neu starten.
+Ligação validada. Nenhuma ação executada.	Verbunden. Keine Aktion ausgeführt.
+Transferência em pausa.	Download pausiert.
+Modelo verificado. Guarda a escolha e reinicia a aplicação.	Modell geprüft. Speichern und neu starten.
+Falha na ligação. Verifica a rede e tenta novamente.	Verbindung fehlgeschlagen. Netzwerk prüfen und erneut versuchen.
+Erro na transferência.	Download fehlgeschlagen.
+Não foi possível identificar a janela ativa.	Aktives Fenster nicht erkannt.
+Diz «mostra a grelha» primeiro.	Sage zuerst „show grid“.
+Atalhos inválidos ou em conflito.	Ungültige oder doppelte Tastenkürzel.
+Ativação por voz	Sprachaktivierung
+Frase de ativação	Aktivierungssatz
+Sensibilidade	Empfindlichkeit
+Escuta local contínua ao iniciar	Beim Start lokal zuhören
+O microfone fica aberto. Diz a frase e o pedido sem pausa. Só o pedido após a frase pode seguir para a IA. Usa a tecla de emergência para desligar.	Das Mikrofon bleibt aktiv. Sage Satz und Befehl zusammen. Nur der Befehl kann an die KI gehen. Die Notstopptaste beendet das Zuhören.
+Desligar escuta	Zuhören beenden
+Retomar escuta	Weiter zuhören
+À espera da frase	Warte auf Aktivierung
+Diz	Sag
+Cor de destaque	Akzentfarbe
+Azul	Blau
+Violeta	Violett
+Verde	Grün
+Animar a onda sonora	Schallwelle animieren
+Mostrar sugestões	Vorschläge anzeigen
+Manter histórico nesta sessão	Sitzungsverlauf behalten
+Idiomas	Sprachen
+Pacotes de idioma	Sprachpakete
+Escolhe uma frase de ativação com 3 a 60 caracteres.	Wähle einen Satz mit 3 bis 60 Zeichen.
+Pronto para usar	Einsatzbereit
+Atalhos	Tastenkürzel
+Só texto	Nur Text
+Ações	Aktionen
+O microfone está aberto	Mikrofon aktiv
+Sem modelo de voz	Kein Sprachmodell
+Instala um modelo para começar a falar.	Installiere ein Sprachmodell.
+O histórico está desativado.	Verlauf deaktiviert.
+Voz	Sprache
+Local	Lokal
+Aparência	Darstellung
+Usa o mesmo modelo Whisper para todos os idiomas.	Ein Whisper-Modell reicht für alle Sprachen.
+Transferência falhou.	Download fehlgeschlagen.
+@0	Lauter
+@1	Taschenrechner öffnen
+@2	Neuer Tab
+@3	Leiser
+@4	Stummschalten
+@5	Editor öffnen
+@6	Zu ChatGPT wechseln
+@7	Nächster Tab
+@8	Vorheriger Tab
+@9	Tab von X schließen
+@10	Dunkler Modus
+@11	Heller Modus
+@12	Stopp

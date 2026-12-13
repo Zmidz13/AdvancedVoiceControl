@@ -1,0 +1,175 @@
+Visão geral	Vue d’ensemble
+Atividade	Activité
+Definições	Réglages
+A tua voz, sob controlo.	Contrôle vocal
+Uma forma simples e capaz de controlar o teu computador.	Contrôlez votre ordinateur à la voix.
+Modo escuro	Mode sombre
+Guardar definições	Enregistrer
+Escreve um comando…	Saisissez une commande…
+Enviar	Envoyer
+Parar	Arrêter
+ATIVIDADE RECENTE	ACTIVITÉ RÉCENTE
+AÇÕES RÁPIDAS	ACTIONS RAPIDES
+ÁREA DE TRABALHO	ESPACE DE TRAVAIL
+Pronto quando precisares.	À votre service.
+Histórico de execução	Historique des tâches
+ENTRADA DE VOZ	ENTRÉE VOCALE
+INTELIGÊNCIA ARTIFICIAL	INTELLIGENCE ARTIFICIELLE
+PRIVACIDADE	CONFIDENTIALITÉ
+COMPORTAMENTO	COMPORTEMENT
+Assistente	Assistant
+Comandos	Commandes
+Idioma da interface	Langue de l’interface
+Voz e atalhos	Voix et raccourcis
+Modelos	Modèles
+Preferências	Préférences
+Pronto para ouvir	Prêt à écouter
+A ouvir…	À l’écoute…
+Escreve um pedido	Saisissez une demande
+Mantém premido para falar	Maintenez la touche pour parler
+Larga o atalho para enviar	Relâchez pour envoyer
+Configurar voz	Configurer la voix
+Ctrl direito	Ctrl droit
+Desativado	Désactivé
+Microfone	Microphone
+Em espera	En veille
+Ativo	Actif
+A iniciar…	Démarrage…
+Paragem de emergência	Arrêt d’urgence
+No dispositivo	Sur cet appareil
+IA configurada	IA configurée
+Sem telemetria	Sans télémétrie
+Último pedido	Dernière demande
+Resultado	Résultat
+Experimenta um comando	Essayer une commande
+Ver todos	Tout afficher
+Atividade recente	Activité récente
+Nesta sessão	Cette session
+Limpar histórico	Effacer l’historique
+Ainda não há atividade.	Aucune activité.
+Pesquisar comandos…	Rechercher une commande…
+Escolhe um exemplo para o rever antes de enviar.	Choisissez un exemple à vérifier avant l’envoi.
+Nenhum comando encontrado.	Aucune commande trouvée.
+Usar exemplo	Utiliser
+Som	Son
+Aplicações	Applications
+Navegador	Navigateur
+Sistema	Système
+Falar	Parler
+Parar tudo	Tout arrêter
+Premir para falar	Appuyer pour parler
+Exemplos · RightCtrl, F8, Ctrl+Shift+K, Alt+Space. Evita atalhos de outras aplicações.	Essayez RightCtrl, F8 ou Ctrl+Shift+K. Évitez les raccourcis déjà utilisés.
+Atalhos em conflito ou inválidos	Raccourcis non valides ou incompatibles
+Predefinição do Windows	Par défaut sous Windows
+Atualizar	Actualiser
+Idioma de reconhecimento	Langue de reconnaissance
+Inglês	Anglais
+Espanhol	Espagnol
+Deteção automática	Détection automatique
+Threads de processamento	Threads du processeur
+Nível do microfone	Niveau du microphone
+Terminar teste	Terminer le test
+Testar microfone · 5 segundos	Tester le micro · 5 secondes
+Whisper local	Whisper en local
+Tiny usa menos memória. Small privilegia a precisão. Depois da instalação funciona sem Internet.	Tiny utilise moins de mémoire. Small privilégie la précision. Les deux fonctionnent hors ligne après installation.
+Instalado	Installé
+Retomar	Reprendre
+Transferir	Télécharger
+Pausar transferência	Suspendre
+Ativar interpretação por IA	Activer l’interprétation par IA
+Ler respostas informativas com a voz do Windows	Lire les réponses avec la voix de Windows
+Pedir esclarecimentos se houver dúvidas	Demander des précisions si nécessaire
+Serviços remotos recebem o texto e a aplicação ativa e podem ter custos. Modelos sugeridos sujeitos a disponibilidade.	Les services distants reçoivent le texte et le nom de l’application active. Des frais sont possibles. Les modèles disponibles varient.
+Modelo · indica o identificador disponível no serviço	Modèle · indiquez l’identifiant du fournisseur
+Endereço do fornecedor	Adresse du fournisseur
+A chave é guardada no Windows para este endereço. O teste envia uma frase curta e pode ter custos.	Windows conserve la clé pour cette adresse. Le test envoie un court message et peut être facturé.
+Nova chave API	Nouvelle clé API
+Guardar chave	Enregistrer la clé
+Remover chave	Supprimer la clé
+Testar ligação	Tester la connexion
+Navegador predefinido	Navigateur par défaut
+Limite de ações por pedido	Limite d’actions par demande
+Iniciar minimizado	Démarrer en mode réduit
+A confirmação de ações sensíveis permanece sempre ativa.	Les actions sensibles exigent toujours une confirmation.
+Pesquisa externa: desativada	Recherche externe désactivée
+Telemetria: desativada	Télémétrie désactivée
+Retenção de áudio: desativada	Aucun enregistrement audio conservé
+Controlo remoto: desativado por predefinição	Contrôle à distance désactivé par défaut
+Existem alterações por guardar.	Modifications non enregistrées.
+As alterações entram em vigor no próximo arranque.	Redémarrez pour appliquer les changements du moteur.
+Definições guardadas. Fecha e volta a abrir a aplicação para aplicar as alterações.	Réglages enregistrés. Redémarrez pour les appliquer.
+Erro	Erreur
+Confirmação	Confirmation
+Pergunta	Question
+Confirmar ação	Confirmer
+Fechar	Fermer
+Grelha	Grille
+Cancelado	Annulé
+Pronto	Prêt
+A transcrever…	Transcription…
+Ação não concluída	Action inachevée
+À espera da tua resposta	En attente de votre réponse
+À espera de confirmação	En attente de confirmation
+Modelo Whisper local carregado.	Modèle Whisper local chargé.
+Comandos por texto disponíveis	Commandes écrites disponibles
+Comando	Commande
+O pedido foi cancelado.	Demande annulée.
+Nenhum comando local correspondeu ao pedido e não há fornecedor de IA configurado.	Commande inconnue. Essayez un exemple ou configurez un fournisseur IA.
+Volume do sistema aumentado.	Volume augmenté.
+Volume do sistema reduzido.	Volume réduit.
+Estado de silêncio do sistema alternado.	Mode silencieux basculé.
+Chave guardada.	Clé enregistrée.
+Chave removida. Reinicia para desligar a sessão.	Clé supprimée. Redémarrez pour terminer la session.
+Ligação validada. Nenhuma ação executada.	Connexion réussie. Aucune action exécutée.
+Transferência em pausa.	Téléchargement suspendu.
+Modelo verificado. Guarda a escolha e reinicia a aplicação.	Modèle vérifié. Enregistrez puis redémarrez.
+Falha na ligação. Verifica a rede e tenta novamente.	Échec de connexion. Vérifiez le réseau puis réessayez.
+Erro na transferência.	Échec du téléchargement.
+Não foi possível identificar a janela ativa.	Impossible d’identifier la fenêtre active.
+Diz «mostra a grelha» primeiro.	Dites d’abord « show grid ».
+Atalhos inválidos ou em conflito.	Raccourcis non valides ou incompatibles.
+Ativação por voz	Activation vocale
+Frase de ativação	Phrase d’activation
+Sensibilidade	Sensibilité
+Escuta local contínua ao iniciar	Écoute locale continue au démarrage
+O microfone fica aberto. Diz a frase e o pedido sem pausa. Só o pedido após a frase pode seguir para a IA. Usa a tecla de emergência para desligar.	Le micro reste ouvert. Dites la phrase puis la commande sans pause. Seule la commande peut être envoyée à l’IA. Utilisez la touche d’urgence pour arrêter.
+Desligar escuta	Arrêter l’écoute
+Retomar escuta	Reprendre l’écoute
+À espera da frase	En attente de la phrase
+Diz	Dites
+Cor de destaque	Couleur d’accent
+Azul	Bleu
+Violeta	Violet
+Verde	Vert
+Animar a onda sonora	Animer l’onde sonore
+Mostrar sugestões	Afficher les suggestions
+Manter histórico nesta sessão	Conserver l’historique de session
+Idiomas	Langues
+Pacotes de idioma	Packs de langue
+Escolhe uma frase de ativação com 3 a 60 caracteres.	Choisissez une phrase de 3 à 60 caractères.
+Pronto para usar	Prêt à utiliser
+Atalhos	Raccourcis
+Só texto	Texte uniquement
+Ações	Actions
+O microfone está aberto	Microphone ouvert
+Sem modelo de voz	Aucun modèle vocal
+Instala um modelo para começar a falar.	Installez un modèle pour parler.
+O histórico está desativado.	Historique désactivé.
+Voz	Voix
+Local	Local
+Aparência	Apparence
+Usa o mesmo modelo Whisper para todos os idiomas.	Un modèle Whisper suffit pour toutes les langues.
+Transferência falhou.	Échec du téléchargement.
+@0	Augmente le volume
+@1	Ouvre la calculatrice
+@2	Nouvel onglet
+@3	Baisse le volume
+@4	Coupe le son
+@5	Ouvre le bloc-notes
+@6	Va sur ChatGPT
+@7	Onglet suivant
+@8	Onglet précédent
+@9	Ferme l’onglet de X
+@10	Mode sombre
+@11	Mode clair
+@12	Arrête
