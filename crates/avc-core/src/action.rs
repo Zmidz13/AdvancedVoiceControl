@@ -21,6 +21,9 @@ pub enum Risk {
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Action {
     Stop,
+    Shortcut {
+        key: crate::Shortcut,
+    },
     NamedTab {
         site: String,
         close: bool,
@@ -31,8 +34,29 @@ pub enum Action {
     OpenApp {
         app: String,
     },
+    FocusApp {
+        app: String,
+    },
+    MinimizeWindow {
+        app: Option<String>,
+    },
+    MaximizeWindow {
+        app: Option<String>,
+    },
+    RestoreWindow {
+        app: Option<String>,
+    },
     CloseApp {
         app: String,
+    },
+    SetVolume {
+        level: u8,
+    },
+    InvokeButton {
+        label: String,
+    },
+    OpenFolder {
+        folder: String,
     },
     VolumeUp {
         steps: u8,
@@ -90,7 +114,15 @@ pub enum Action {
 impl Action {
     pub fn risk(&self) -> Risk {
         match self {
-            Self::Stop
+            Self::Shortcut { key } if key.scope() == crate::Scope::Sensitive => Risk::High,
+            Self::Shortcut { .. }
+            | Self::Stop
+            | Self::FocusApp { .. }
+            | Self::MinimizeWindow { .. }
+            | Self::MaximizeWindow { .. }
+            | Self::RestoreWindow { .. }
+            | Self::SetVolume { .. }
+            | Self::OpenFolder { .. }
             | Self::VolumeUp { .. }
             | Self::VolumeDown { .. }
             | Self::VolumeMute
@@ -107,11 +139,12 @@ impl Action {
             | Self::OpenApp { .. }
             | Self::BrowserOpenUrl { .. }
             | Self::BrowserSearch { .. }
-            | Self::TypeText { .. }
             | Self::AskUser { .. } => Risk::Moderate,
             Self::NamedTab { close: true, .. }
+            | Self::InvokeButton { .. }
             | Self::CloseApp { .. }
             | Self::BrowserCloseTab
+            | Self::TypeText { .. }
             | Self::DeleteFile { .. }
             | Self::SendMessage { .. }
             | Self::Shutdown
@@ -177,6 +210,16 @@ impl ActionPlan {
         }
         for action in &self.actions {
             match action {
+                Action::SetVolume { level } if *level > 100 => {
+                    return Err("O volume deve estar entre 0 e 100.");
+                }
+                Action::InvokeButton { label } | Action::NamedTab { site: label, .. }
+                    if label.trim().is_empty()
+                        || label.len() > 160
+                        || label.chars().any(char::is_control) =>
+                {
+                    return Err("Nome de controlo inválido.");
+                }
                 Action::BrowserGoToTab { index } if !(1..=9).contains(index) => {
                     return Err("Browser tab index must be between 1 and 9.");
                 }
@@ -188,8 +231,14 @@ impl ActionPlan {
                 Action::BrowserSearch { query, .. } if query.trim().is_empty() => {
                     return Err("Search query cannot be empty.");
                 }
-                Action::TypeText { text } if text.is_empty() || text.len() > 4000 => {
-                    return Err("Typed text must contain between 1 and 4000 bytes.");
+                Action::TypeText { text }
+                    if text.trim().is_empty()
+                        || text.len() > 4000
+                        || text.chars().any(char::is_control) =>
+                {
+                    return Err(
+                        "O ditado requer uma linha de texto sem teclas de controlo (até 4000 bytes).",
+                    );
                 }
                 Action::DeleteFile { path } if path.trim().is_empty() => {
                     return Err("A file path is required.");

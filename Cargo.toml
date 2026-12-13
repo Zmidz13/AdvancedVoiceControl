@@ -4,7 +4,7 @@ members = ["crates/avc-core", "crates/avc-provider", "crates/avc-speech", "crate
 default-members = ["apps/desktop"]
 
 [workspace.package]
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/Zmidz13/AdvancedVoiceControl"

@@ -8,7 +8,7 @@ AdvancedVoiceControl is a native Rust application organised around explicit boun
 2. Audio is captured during the configured push-to-talk interval, during a manual level test or in opt-in continuous mode.
 3. Local speech recognition converts the recording to text.
 4. The local parser handles deterministic commands without network access.
-5. An optional provider interprets only unresolved requests and returns a typed action plan.
+5. By default an optional provider interprets unresolved requests and returns a typed action plan. The optional AI-first route tries the model before a local fallback. Stop, direct dictation, confirmation answers and grid controls have dedicated handling.
 6. The core validates the plan, applies risk policy and checks action budgets.
 7. A platform executor performs one action at a time, checking cancellation between steps.
 8. The result is recorded in the local activity log and shown in the desktop UI.

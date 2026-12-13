@@ -23,8 +23,10 @@ pub fn foreground_title() -> Option<String> {
 }
 
 pub fn foreground_process_name() -> Option<String> {
+    process_name(unsafe { GetForegroundWindow() })
+}
+pub(crate) fn process_name(hwnd: windows_sys::Win32::Foundation::HWND) -> Option<String> {
     unsafe {
-        let hwnd = GetForegroundWindow();
         if hwnd.is_null() {
             return None;
         }

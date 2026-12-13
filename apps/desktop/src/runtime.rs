@@ -21,7 +21,9 @@ use std::{
 pub enum UserCommand {
     Text(String),
     HandsFree(bool),
+    ReloadKey,
     VoicePreferences(Box<crate::settings::AppSettings>),
+    ChooseButton(usize, String),
     Confirm,
     Dismiss,
     Stop,
@@ -31,7 +33,9 @@ pub enum UserCommand {
 pub enum UiEvent {
     Preview(crate::vision::Request),
     Grid,
+    Numbers(usize, Vec<avc_platform_windows::Button>),
     Cell(u8),
+    Refine(u8),
     Status(String),
     Recording(bool),
     Level(f32),
@@ -43,6 +47,7 @@ pub enum UiEvent {
     ConfirmationRequired(String),
     Question(String),
     ModelReady(bool),
+    ProviderReady(bool),
     ClearPending,
     Error(String),
 }
@@ -60,6 +65,7 @@ struct WorkerContext {
     engine: Arc<CommandEngine>,
     executor: Arc<WindowsExecutor>,
     provider: Option<Arc<dyn IntentProvider>>,
+    ai_first: bool,
     speak: bool,
     clarify: bool,
     active: Arc<AtomicBool>,
@@ -188,49 +194,14 @@ fn run_worker(command_rx: Receiver<UserCommand>, events: Sender<UiEvent>) {
     };
 
     let ai_settings = config.get("ai");
-    let ai_enabled = ai_settings
-        .and_then(|value| value.get("enabled"))
-        .and_then(toml::Value::as_bool)
-        .unwrap_or(false);
-    let ai_base_url = ai_settings
-        .and_then(|value| value.get("base_url"))
-        .and_then(toml::Value::as_str)
-        .unwrap_or("https://api.deepseek.com");
-    let ai_model = ai_settings
-        .and_then(|value| value.get("model"))
-        .and_then(toml::Value::as_str)
-        .unwrap_or("deepseek-flash");
+    let mut settings = crate::settings::AppSettings::load(&config_path);
     let ai_max_tokens = ai_settings
         .and_then(|value| value.get("max_tokens"))
         .and_then(toml::Value::as_integer)
         .unwrap_or(220)
         .clamp(1, 512) as u32;
     let cancel = CancellationToken::new();
-    let provider: Option<Arc<dyn IntentProvider>> = if ai_enabled {
-        match crate::vault::client(ai_base_url, ai_model, ai_max_tokens).ok() {
-            Some(mut client) => {
-                client.cancel = cancel.clone();
-                client.vision = ai_settings
-                    .and_then(|v| v.get("vision"))
-                    .and_then(toml::Value::as_bool)
-                    .unwrap_or(false);
-                let _ = events.send(UiEvent::Activity(
-                    "Fornecedor de IA opcional ativado.".into(),
-                ));
-                Some(Arc::new(client))
-            }
-            None => {
-                let _ = events.send(UiEvent::Activity(
-                    "A IA está ativa nas definições, mas falta a chave ou a configuração do fornecedor é inválida."
-                        .into(),
-                ));
-                None
-            }
-        }
-    } else {
-        None
-    };
-
+    let provider = load_provider(&settings, ai_max_tokens, &cancel, &events);
     let max_actions = config
         .get("agent")
         .and_then(|value| value.get("max_actions"))
@@ -250,11 +221,12 @@ fn run_worker(command_rx: Receiver<UserCommand>, events: Sender<UiEvent>) {
         .unwrap_or("brave")
         .to_owned();
     let executor = Arc::new(WindowsExecutor { default_browser });
-    let context = WorkerContext {
+    let mut context = WorkerContext {
         events: events.clone(),
         engine,
         executor,
         provider,
+        ai_first: settings.ai_first,
         speak: ai_settings
             .and_then(|v| v.get("speak"))
             .and_then(toml::Value::as_bool)
@@ -274,7 +246,7 @@ fn run_worker(command_rx: Receiver<UserCommand>, events: Sender<UiEvent>) {
         .and_then(toml::Value::as_str)
         .unwrap_or("")
         .to_owned();
-    let mut settings = crate::settings::AppSettings::load(&config_path);
+
     let epoch = Arc::new(AtomicU64::new(0));
     let (ptt_tx, ptt_rx) = unbounded();
     let model_loaded = recognizer.is_some() || inesc.is_some();
@@ -291,21 +263,22 @@ fn run_worker(command_rx: Receiver<UserCommand>, events: Sender<UiEvent>) {
         hands_free.clone(),
         sensitivity.clone(),
     );
-    let (tx, rx) = crossbeam_channel::bounded::<(Vec<f32>, u64, bool)>(1);
+    let mut origin = None;
+    let (tx, rx) = crossbeam_channel::bounded::<(Vec<f32>, u64, bool, ExecutionContext)>(1);
     let (result_tx, result_rx) = unbounded();
     let counter = epoch.clone();
     thread::spawn(move || {
-        while let Ok((samples, id, ambient)) = rx.recv() {
+        while let Ok((samples, id, ambient, source)) = rx.recv() {
             let stale = || counter.load(Ordering::Acquire) != id;
             if stale() {
                 continue;
             }
             if let Some(model) = &mut inesc {
                 let result = model.transcribe(&samples, &stale);
-                let _ = result_tx.send((result, id, ambient));
+                let _ = result_tx.send((result, id, ambient, source));
             } else if let Some(model) = &recognizer {
                 let result = model.interruptible(&samples, &stale);
-                let _ = result_tx.send((result, id, ambient));
+                let _ = result_tx.send((result, id, ambient, source));
             }
         }
     });
@@ -328,7 +301,26 @@ fn run_worker(command_rx: Receiver<UserCommand>, events: Sender<UiEvent>) {
     loop {
         select! {
             recv(command_rx) -> message => match message {
+                Ok(UserCommand::ReloadKey)=>{
+                    epoch.fetch_add(1,Ordering::AcqRel);
+                    context.engine.cancel.cancel();
+                    context.pending_question.lock().take();
+                    context.pending.lock().take();
+                    let _=events.send(UiEvent::ClearPending);
+                    context.provider=load_provider(&settings,ai_max_tokens,&context.engine.cancel,&events);
+                }
                 Ok(UserCommand::VoicePreferences(next))=>{
+                    if next.ai_enabled!=settings.ai_enabled || next.ai_base_url!=settings.ai_base_url || next.ai_model!=settings.ai_model || next.vision!=settings.vision || next.ai_first!=settings.ai_first {
+                        epoch.fetch_add(1,Ordering::AcqRel);
+                        context.engine.cancel.cancel();
+                        context.pending_question.lock().take();
+                        context.pending.lock().take();
+                        let _=events.send(UiEvent::ClearPending);
+                        context.provider=load_provider(&next,ai_max_tokens,&context.engine.cancel,&events);
+                    }
+                    context.ai_first=next.ai_first;
+                    context.speak=next.speak;
+                    context.clarify=next.clarify;
                     if next.wake!=settings.wake||next.phrase!=settings.phrase{
                         stop();
                         wake_supported=model_loaded&&crate::activation::valid(&next.phrase);
@@ -341,7 +333,18 @@ fn run_worker(command_rx: Receiver<UserCommand>, events: Sender<UiEvent>) {
                 Ok(UserCommand::HandsFree(on))=>{
                     if !on{stop()}else if wake_supported{hands_free.store(true,Ordering::Release);let _=events.send(UiEvent::Status("Pronto".into()));}
                 }
-                Ok(UserCommand::Text(text)) => if is_stop(&text){stop()}else{route(text,&settings,&context)},
+                Ok(UserCommand::Text(text)) => if is_stop(&text){stop()}else{route(text,&settings,&context,None)},
+                Ok(UserCommand::ChooseButton(h,label))=>{
+                    let ctx=capture_context(&settings.locale);
+                    if !context.active.load(Ordering::Acquire) && !context.engine.cancel.is_cancelled() && ctx.window.map(|v|v.0)==Some(h){
+                        let question=format!("Clicar em «{label}» em {}?",ctx.foreground_application.as_deref().unwrap_or("?"));
+                        let plan=ActionPlan::single(avc_core::Action::InvokeButton{label});
+                        *context.pending.lock()=Some(PendingPlan{since:std::time::Instant::now(),context:ctx,plan});
+                        let _=events.send(UiEvent::ConfirmationRequired(question));
+                    }else{
+                        let _=events.send(UiEvent::Error("A janela mudou. Repete o pedido.".into()));
+                    }
+                }
                 Ok(UserCommand::Confirm) => {
                     let stored = context.pending.lock().take();
                     if let Some(stored) = stored
@@ -361,35 +364,36 @@ fn run_worker(command_rx: Receiver<UserCommand>, events: Sender<UiEvent>) {
                 Ok(UserCommand::Stop) => stop(),
                 Err(_) => break,
             },
-            recv(result_rx)->message=>if let Ok((result,id,ambient))=message&&epoch.load(Ordering::Acquire)==id{
+            recv(result_rx)->message=>if let Ok((result,id,ambient,source))=message&&epoch.load(Ordering::Acquire)==id{
                 if ambient{
                     if hands_free.load(Ordering::Acquire)&&let Ok(raw)=result{
                         if is_stop(&raw){stop()}
                         else if let Some(text)=crate::activation::extract(&settings.phrase,&raw){
-                            if is_stop(text){stop()}else{route(text.to_owned(),&settings,&context)}
+                            if is_stop(text){stop()}else{route(text.to_owned(),&settings,&context,Some(source))}
                         }
                     }
                     continue;
                 }
                 match result{
                     Ok(text) if is_stop(&text)=>stop(),
-                    Ok(text)=>route(text,&settings,&context),
+                    Ok(text)=>route(text,&settings,&context,Some(source)),
                     Err(e)=>{let _=events.send(UiEvent::Error(e.to_string()));}
                 }
             },
             recv(ptt_rx) -> message => match message {
                 Ok(PttEvent::Level(level))=>{let _=events.send(UiEvent::Level(level));}
                 Ok(PttEvent::RecordingStarted) => {
+                    origin=Some(capture_context(&settings.locale));
                     let _ = events.send(UiEvent::Recording(true));
                     let _ = events.send(UiEvent::Status("A ouvir… larga o atalho para enviar".into()));
                 }
                 Ok(PttEvent::Listening(on))=>{let _=events.send(UiEvent::Listening(on));}
-                Ok(PttEvent::Ambient(samples,id))=>{if hands_free.load(Ordering::Acquire)&&id==epoch.load(Ordering::Acquire){let _=tx.try_send((samples,id,true));}}
+                Ok(PttEvent::Ambient(samples,id))=>{if hands_free.load(Ordering::Acquire)&&id==epoch.load(Ordering::Acquire){let _=tx.try_send((samples,id,true,capture_context(&settings.locale)));}}
                 Ok(PttEvent::Emergency)=>stop(),
                 Ok(PttEvent::RecordingStopped(samples,id))=>{
                     let _=events.send(UiEvent::Status("A transcrever…".into()));
                     let _=events.send(UiEvent::Recording(false));
-                    if tx.try_send((samples,id,false)).is_err(){let _=events.send(UiEvent::Error("Transcrição ocupada. Usa a tecla de emergência para interromper.".into()));}
+                    if tx.try_send((samples,id,false,origin.take().unwrap_or_else(||capture_context(&settings.locale)))).is_err(){let _=events.send(UiEvent::Error("Transcrição ocupada. Usa a tecla de emergência para interromper.".into()));}
                 }
                 Ok(PttEvent::Error(error)) => {
                     let _ = events.send(UiEvent::Recording(false));
@@ -401,6 +405,34 @@ fn run_worker(command_rx: Receiver<UserCommand>, events: Sender<UiEvent>) {
     }
 }
 
+fn load_provider(
+    settings: &crate::settings::AppSettings,
+    max_tokens: u32,
+    cancel: &CancellationToken,
+    events: &Sender<UiEvent>,
+) -> Option<Arc<dyn IntentProvider>> {
+    let provider = if settings.ai_enabled {
+        match crate::vault::client(&settings.ai_base_url, &settings.ai_model, max_tokens) {
+            Ok(mut client) => {
+                client.cancel = cancel.clone();
+                client.vision = settings.vision;
+                let _ = events.send(UiEvent::Activity(format!(
+                    "IA ativa · {}",
+                    settings.ai_model
+                )));
+                Some(Arc::new(client) as Arc<dyn IntentProvider>)
+            }
+            Err(reason) => {
+                let _ = events.send(UiEvent::Error(reason));
+                None
+            }
+        }
+    } else {
+        None
+    };
+    let _ = events.send(UiEvent::ProviderReady(provider.is_some()));
+    provider
+}
 fn is_stop(text: &str) -> bool {
     avc_core::parse_local(crate::i18n::canonical(text))
         .is_some_and(|p| p.actions == [avc_core::Action::Stop])
@@ -419,7 +451,128 @@ fn exact_answers() {
     assert_eq!(answer("sim mas espera"), None);
     assert!(is_stop("Pára!"));
 }
-fn route(text: String, settings: &crate::settings::AppSettings, worker: &WorkerContext) {
+fn spoken_number(s: &str) -> u8 {
+    if let Ok(n) = s.parse::<u8>() {
+        return n;
+    }
+    if let Some((tens, unit)) = s.split_once(" e ") {
+        let t = match tens {
+            "vinte" => 20,
+            "trinta" => 30,
+            "quarenta" => 40,
+            "cinquenta" => 50,
+            "sessenta" => 60,
+            "setenta" => 70,
+            "oitenta" => 80,
+            "noventa" => 90,
+            _ => return 0,
+        };
+        if unit.contains(' ') {
+            return 0;
+        }
+        let n = spoken_number(unit);
+        return if (1..=9).contains(&n) { t + n } else { 0 };
+    }
+    match s {
+        "um" | "one" | "uno" => 1,
+        "dois" | "two" | "dos" => 2,
+        "tres" | "three" => 3,
+        "quatro" | "four" | "cuatro" => 4,
+        "cinco" | "five" => 5,
+        "seis" | "six" => 6,
+        "sete" | "seven" | "siete" => 7,
+        "oito" | "eight" | "ocho" => 8,
+        "nove" | "nine" | "nueve" => 9,
+        "dez" => 10,
+        "onze" => 11,
+        "doze" => 12,
+        "treze" => 13,
+        "catorze" | "quatorze" => 14,
+        "quinze" => 15,
+        "dezasseis" => 16,
+        "dezassete" => 17,
+        "dezoito" => 18,
+        "dezanove" => 19,
+        "vinte" => 20,
+        "trinta" => 30,
+        "quarenta" => 40,
+        "cinquenta" => 50,
+        "sessenta" => 60,
+        "setenta" => 70,
+        "oitenta" => 80,
+        "noventa" => 90,
+        _ => 0,
+    }
+}
+#[test]
+fn spoken_numbers() {
+    assert_eq!(spoken_number("vinte e quatro"), 24);
+    assert_eq!(spoken_number("noventa e nove"), 99);
+    assert_eq!(spoken_number("tres e dois"), 0);
+}
+fn number_controls(worker: &WorkerContext, ctx: &ExecutionContext) {
+    let Some((h, _)) = ctx.window else {
+        let _ = worker
+            .events
+            .send(UiEvent::Error("Sem janela ativa.".into()));
+        return;
+    };
+    if worker.active.swap(true, Ordering::SeqCst) {
+        let _ = worker
+            .events
+            .send(UiEvent::Error("Já existe uma tarefa em execução.".into()));
+        return;
+    }
+    worker.engine.cancel.reset();
+    worker.pending.lock().take();
+    let _ = worker.events.send(UiEvent::ClearPending);
+    let worker = worker.clone();
+    thread::spawn(move || {
+        let (send, recv) = crossbeam_channel::bounded(1);
+        thread::spawn(move || {
+            let _ = send.send(avc_platform_windows::buttons(h).unwrap_or_default());
+        });
+        let start = std::time::Instant::now();
+        while !worker.engine.cancel.is_cancelled() {
+            let event = match recv.recv_timeout(std::time::Duration::from_millis(50)) {
+                Ok(buttons) if !buttons.is_empty() && crate::vision::foreground() == h => {
+                    UiEvent::Numbers(h, buttons)
+                }
+                Err(crossbeam_channel::RecvTimeoutError::Timeout)
+                    if start.elapsed().as_secs() < 5 =>
+                {
+                    continue;
+                }
+                _ => UiEvent::Error(
+                    "Não encontrei botões únicos. Experimenta «mostra a grelha».".into(),
+                ),
+            };
+            if !worker.engine.cancel.is_cancelled() {
+                let _ = worker.events.send(event);
+            }
+            break;
+        }
+        worker.active.store(false, Ordering::SeqCst);
+    });
+}
+fn capture_context(locale: &str) -> ExecutionContext {
+    let hwnd = crate::vision::foreground();
+    let (app, title) = foreground_context();
+    let window =
+        avc_platform_windows::identity(hwnd).filter(|_| crate::vision::foreground() == hwnd);
+    ExecutionContext {
+        window,
+        locale: locale.into(),
+        foreground_application: app,
+        foreground_title: title,
+    }
+}
+fn route(
+    text: String,
+    settings: &crate::settings::AppSettings,
+    worker: &WorkerContext,
+    source: Option<ExecutionContext>,
+) {
     let normalized = avc_core::normalize_command(&text);
     let alias = settings
         .aliases
@@ -439,11 +592,35 @@ fn route(text: String, settings: &crate::settings::AppSettings, worker: &WorkerC
         let _ = worker.events.send(UiEvent::Status("Cancelado".into()));
         return;
     }
-    process_text(text, alias, worker, settings.locale.clone())
+    let corrected =
+        if source.is_some() && alias.is_none() && worker.pending_question.lock().is_none() {
+            crate::activation::spoken_app(&normalized)
+        } else {
+            None
+        };
+    if let Some(value) = &corrected {
+        let _ = worker
+            .events
+            .send(UiEvent::Activity(format!("Reconhecido como «{value}»")));
+    }
+    process_text(
+        text,
+        alias.or(corrected.as_deref()),
+        worker,
+        source.unwrap_or_else(|| capture_context(&settings.locale)),
+    )
 }
-fn process_text(text: String, alias: Option<&str>, worker: &WorkerContext, locale: String) {
+fn process_text(
+    text: String,
+    alias: Option<&str>,
+    worker: &WorkerContext,
+    mut execution_context: ExecutionContext,
+) {
     let transcript = text.trim().to_owned();
     if transcript.is_empty() {
+        let _ = worker
+            .events
+            .send(UiEvent::Error("Não detetei fala. Repete o comando.".into()));
         return;
     }
     let _ = worker.events.send(UiEvent::Transcript(transcript.clone()));
@@ -460,31 +637,45 @@ fn process_text(text: String, alias: Option<&str>, worker: &WorkerContext, local
     };
     let normalized = avc_core::normalize_command(&transcript);
     let command = normalized.trim_end_matches('.');
+    if matches!(
+        command,
+        "mostra os numeros"
+            | "mostra numeros"
+            | "mostrar numeros"
+            | "numerar botoes"
+            | "show numbers"
+            | "mostrar numeros en pantalla"
+    ) && worker.pending_question.lock().is_none()
+    {
+        number_controls(worker, &execution_context);
+        return;
+    }
     if worker.pending_question.lock().is_none()
         && let Some(event) = match command {
             "mostra a grelha" | "mostrar grelha" | "show grid" | "mostrar cuadricula" => {
                 Some(UiEvent::Grid)
             }
             _ => [
-                "clica no numero ",
-                "click number ",
-                "haz clic en el numero ",
+                "amplia o numero ",
+                "ampliar ",
+                "amplia ",
+                "zoom cell ",
+                "ampliar celda ",
             ]
             .iter()
             .find_map(|prefix| command.strip_prefix(prefix))
-            .map(|n| {
-                UiEvent::Cell(match n {
-                    "um" => 1,
-                    "dois" => 2,
-                    "tres" => 3,
-                    "quatro" => 4,
-                    "cinco" => 5,
-                    "seis" => 6,
-                    "sete" => 7,
-                    "oito" => 8,
-                    "nove" => 9,
-                    _ => n.parse().unwrap_or(0),
-                })
+            .map(|n| UiEvent::Refine(spoken_number(n)))
+            .or_else(|| {
+                [
+                    "clica no numero ",
+                    "clicar no numero ",
+                    "numero ",
+                    "click number ",
+                    "haz clic en el numero ",
+                ]
+                .iter()
+                .find_map(|prefix| command.strip_prefix(prefix))
+                .map(|n| UiEvent::Cell(spoken_number(n)))
             }),
         }
     {
@@ -529,18 +720,18 @@ fn process_text(text: String, alias: Option<&str>, worker: &WorkerContext, local
     let _worker = thread::Builder::new()
         .name("avc-command-plan".into())
         .spawn(move || {
-            let window=crate::vision::foreground();
-            let (app, title) = foreground_context();
-            let execution_context = ExecutionContext {
-                locale,
-                foreground_application: app,
-                foreground_title: title,
-            };
+            let window=execution_context.window.map_or(0,|(h,_)|h);
             let provider_ref = worker
                 .provider
                 .as_deref()
                 .map(|value| value as &dyn IntentProvider);
 
+            let local=avc_core::parse_local(&transcript);
+            let prefer=worker.ai_first && provider_ref.is_some() && !matches!(local.as_ref().map(|plan|plan.actions.as_slice()),Some([avc_core::Action::TypeText{..}]));
+            let via_ai=follow_up.is_some()||prefer||local.is_none();
+            if !via_ai||provider_ref.is_some(){
+                let _=worker.events.send(UiEvent::Activity(if via_ai{"Interpretação por IA".into()}else{"Comando local".into()}));
+            }
             let mut visual_text=transcript.clone();
             let plan_result = if let Some((previous_request, previous_question)) = follow_up {
                 visual_text=format!("{previous_request}\n{previous_question}\n{transcript}");
@@ -554,10 +745,11 @@ fn process_text(text: String, alias: Option<&str>, worker: &WorkerContext, local
                     None => Err("Uma resposta de seguimento requer um fornecedor de IA ativo.".into()),
                 }
             } else {
-                worker
-                    .engine
-                    .plan(&transcript, &execution_context, provider_ref)
-                    .map_err(|error| error.to_string())
+                let result = worker.engine.plan_with_preference(&transcript,&execution_context,provider_ref,prefer);
+                result.map(|(plan,fallback)|{
+                    if fallback {let _=worker.events.send(UiEvent::Activity("IA indisponível. Comando interpretado localmente.".into()));}
+                    plan
+                }).map_err(|error| error.to_string())
             };
 
             if worker.engine.cancel.is_cancelled(){worker.active.store(false,Ordering::SeqCst);return}
@@ -614,12 +806,22 @@ fn process_text(text: String, alias: Option<&str>, worker: &WorkerContext, local
             if let PolicyDecision::NeedsConfirmation { actions } =
                 worker.engine.policy.evaluate(&plan, false)
             {
+                if let [avc_core::Action::CloseApp{app}]=plan.actions.as_slice()
+                    && let Err(reason)=avc_platform_windows::bind_close(app,&mut execution_context){
+                    let _=worker.events.send(UiEvent::Error(reason));
+                    worker.active.store(false,Ordering::SeqCst);
+                    return;
+                }
                 let preview = actions.iter()
                     .filter_map(|index| plan.actions.get(*index))
                     .map(|action| match action{
                         avc_core::Action::NamedTab{site,..}=>format!("Fechar o separador de {} na janela ativa?",site.to_uppercase()),
                         avc_core::Action::BrowserCloseTab=>"Fechar o separador selecionado na janela ativa?".into(),
+                        avc_core::Action::CloseApp{app} if app=="active"=>format!("Fechar a janela ativa de {}?",execution_context.foreground_application.as_deref().unwrap_or("?")),
                         avc_core::Action::CloseApp{app}=>format!("Fechar a janela de {app}?"),
+                        avc_core::Action::InvokeButton{label}=>format!("Clicar em «{label}» em {}?",execution_context.foreground_application.as_deref().unwrap_or("?")),
+                        avc_core::Action::TypeText{text}=>format!("Escrever em {}? «{}»",execution_context.foreground_application.as_deref().unwrap_or("?"),text),
+                        avc_core::Action::Shortcut{key}=>format!("Executar {} em {}?",key.name(),execution_context.foreground_application.as_deref().unwrap_or("?")),
                         _=>"Ação não reconhecida".into()
                     })
                     .collect::<Vec<_>>()
@@ -740,6 +942,7 @@ mod conversation {
             engine: Default::default(),
             executor: Default::default(),
             provider: Some(Arc::new(Followup)),
+            ai_first: false,
             speak: false,
             clarify: true,
             active: Default::default(),
@@ -749,7 +952,12 @@ mod conversation {
                 "Which action?".into(),
             )))),
         };
-        process_text("abre a calculadora".into(), None, &worker, "pt-PT".into());
+        process_text(
+            "abre a calculadora".into(),
+            None,
+            &worker,
+            capture_context("pt-PT"),
+        );
         loop {
             if let UiEvent::Response(value) =
                 rx.recv_timeout(std::time::Duration::from_secs(3)).unwrap()

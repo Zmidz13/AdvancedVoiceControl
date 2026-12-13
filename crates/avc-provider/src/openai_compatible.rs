@@ -115,15 +115,25 @@ SECURITY RULES:
 - Use an explicit HTTP(S) URL only when the user supplied or clearly named a destination; never invent a URL.
 
 Allowed action types:
-stop, open_app{{app}}, close_app{{app}}, volume_up{{steps}}, volume_down{{steps}}, volume_mute,
+stop, open_app{{app}}, focus_app{{app}}, type_text{{text}}, close_app{{app}}, minimize_window{{app}}, maximize_window{{app}}, restore_window{{app}}, volume_up{{steps}}, volume_down{{steps}}, volume_mute,
 browser_new_tab, browser_close_tab, browser_next_tab, browser_previous_tab,
 browser_go_to_tab{{index}}, browser_open_url{{url}}, browser_search{{query,engine}},
 scroll{{direction,amount}}, scroll_continuously{{direction}}, move_pointer{{direction,steps}},
-type_text{{text}}, wait{{milliseconds}}, ask_user{{question}},
-delete_file{{path}}, send_message{{service,recipient,body}}, shutdown, restart.
+wait{{milliseconds}}, named_tab{{site,close}}, invoke_button{{label}}, set_volume{{level}}, open_folder{{folder}}, shortcut{{key}}.
+Button label must be exact and user-specified. Use a percentage for level from 0 to 100. Folder is documents, pictures, videos, music, downloads or desktop. Allowed shortcut keys: {shortcuts}.
+Example: {{"actions":[{{"type":"shortcut","key":"play_pause"}}]}}.
+When no supported tool matches, say so in response. Never invent success.
 
+For window state actions set app to null for the active window or use an explicit application name.
+Example: "minimizar janela" -> {{"actions":[{{"type":"minimize_window","app":null}}]}}.
+Use close_app with app="active" for the current window or an explicitly named app, e.g. "fechar Brave" -> {{"actions":[{{"type":"close_app","app":"brave"}}]}}. Never confuse a tab with an application.
 Directions: up, down, left, right. Browser tab index: 1 to 9.
 Use the user’s language for responses and questions. Default locale is {locale}. Keep both short. JSON only."#,
+            shortcuts = avc_core::Shortcut::ALL
+                .iter()
+                .map(|s| s.name())
+                .collect::<Vec<_>>()
+                .join(", "),
             locale = context.locale,
             foreground = context
                 .foreground_application
@@ -593,4 +603,33 @@ fn image_input_is_opt_in_and_sent_only_on_second_request() {
         Some("ok")
     );
     handler.join().unwrap();
+}
+
+#[test]
+fn desktop_tool_schema_matches_model_output() {
+    use avc_core::{Action, Shortcut};
+    let plan = OpenAiCompatibleProvider::parse_content(
+        r#"{"actions":[{"type":"minimize_window"},{"type":"shortcut","key":"play_pause"}]}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        plan.actions,
+        [
+            Action::MinimizeWindow { app: None },
+            Action::Shortcut {
+                key: Shortcut::PlayPause
+            }
+        ]
+    );
+    let close = OpenAiCompatibleProvider::parse_content(
+        r#"{"actions":[{"type":"close_app","app":"brave"}]}"#,
+    )
+    .unwrap();
+    assert!(close.actions[0].requires_confirmation());
+    assert!(
+        OpenAiCompatibleProvider::parse_content(
+            r#"{"actions":[{"type":"shortcut","key":"arbitrary"}]}"#
+        )
+        .is_err()
+    );
 }

@@ -7,12 +7,26 @@ use std::{
 };
 
 pub fn run(mode: &str, cancel: &CancellationToken) -> Result<ActionOutcome, String> {
-    execute(mode, "", cancel)
+    execute(mode, "", None, cancel)
 }
 pub fn speak(text: &str, cancel: &CancellationToken) -> Result<(), String> {
-    execute("speak", text, cancel).map(|_| ())
+    execute("speak", text, None, cancel).map(|_| ())
 }
-fn execute(mode: &str, text: &str, cancel: &CancellationToken) -> Result<ActionOutcome, String> {
+pub fn target(
+    mode: &str,
+    text: &str,
+    context: &avc_core::ExecutionContext,
+    cancel: &CancellationToken,
+) -> Result<ActionOutcome, String> {
+    let (h, _) = context.window.ok_or("Sem janela ativa.")?;
+    execute(mode, text, Some(h), cancel)
+}
+fn execute(
+    mode: &str,
+    text: &str,
+    window: Option<usize>,
+    cancel: &CancellationToken,
+) -> Result<ActionOutcome, String> {
     cancel.check().map_err(|e| e.to_string())?;
     let mut child = Command::new(r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe")
         .args([
@@ -24,8 +38,10 @@ fn execute(mode: &str, text: &str, cancel: &CancellationToken) -> Result<ActionO
         .env("AVC_OPERATION", mode)
         .env(
             "AVC_WINDOW",
-            (unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow() }
-                as usize)
+            window
+                .unwrap_or_else(|| unsafe {
+                    windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow()
+                } as usize)
                 .to_string(),
         )
         .env("AVC_RESPONSE", text)
@@ -50,12 +66,14 @@ fn execute(mode: &str, text: &str, cancel: &CancellationToken) -> Result<ActionO
             }
             return Ok(ActionOutcome {
                 summary: match mode {
+                    "button" => "Clique enviado.",
+                    "selectNamed" => "Separador selecionado.",
                     "chatgpt" => "ChatGPT selecionado.",
                     "dark" | "light" => "Preferência de tema verificada.",
                     _ => "Separador fechado.",
                 }
                 .into(),
-                verified: true,
+                verified: mode != "button",
             });
         }
         thread::sleep(Duration::from_millis(20));

@@ -30,7 +30,7 @@ pub struct AdvancedVoiceControlApp {
     emergency: String,
     active_model: String,
     focus_input: bool,
-    ai_at_start: bool,
+    provider_ready: bool,
     download: Option<crate::models::Download>,
     key: String,
     test: Option<std::thread::JoinHandle<String>>,
@@ -108,7 +108,7 @@ impl AdvancedVoiceControlApp {
                     })
             },
             focus_input: false,
-            ai_at_start: settings.ai_enabled,
+            provider_ready: false,
             key: String::new(),
             test: None,
             mic: None,
@@ -153,9 +153,19 @@ impl AdvancedVoiceControlApp {
     fn poll_events(&mut self, ctx: &egui::Context) {
         while let Ok(event) = self.runtime.events.try_recv() {
             match event {
+                UiEvent::ProviderReady(ready) => self.provider_ready = ready,
                 UiEvent::Preview(r) => {
                     self.preview = Some(crate::vision::Preview::new(ctx, r));
                     self.indicator = None;
+                }
+                UiEvent::Numbers(h, markers) => {
+                    self.grid = crate::overlay::Grid::numbered(h, markers);
+                    if self.grid.is_none() {
+                        self.response = "Sem botões visíveis no monitor principal.".into();
+                        self.signal(State::Failed);
+                    } else {
+                        self.indicator = None;
+                    }
                 }
                 UiEvent::Grid => {
                     self.confirmation = None;
@@ -167,7 +177,34 @@ impl AdvancedVoiceControlApp {
                         self.indicator = None;
                     }
                 }
+                UiEvent::Refine(n) => {
+                    if self.grid.as_mut().is_some_and(|grid| grid.refine(n)) {
+                        self.indicator = None;
+                    } else {
+                        self.response =
+                            "Mostra a grelha e escolhe uma célula que ainda possa ser ampliada."
+                                .into();
+                        self.signal(State::Failed);
+                    }
+                }
                 UiEvent::Cell(n) => {
+                    if let Some(grid) = &self.grid
+                        && let Some(buttons) = &grid.buttons
+                    {
+                        if grid.valid()
+                            && let Some(button) = buttons.get(usize::from(n).wrapping_sub(1))
+                        {
+                            let _ = self
+                                .runtime
+                                .commands
+                                .send(UserCommand::ChooseButton(grid.window, button.label.clone()));
+                            self.grid = None;
+                        } else {
+                            self.response = "Escolhe um número visível.".into();
+                            self.signal(State::Failed);
+                        }
+                        continue;
+                    }
                     self.confirmation = None;
                     self.response = self
                         .grid
@@ -373,7 +410,7 @@ impl AdvancedVoiceControlApp {
                             lang,
                             if self.listening || self.recording || self.mic.is_some() {
                                 "O microfone está aberto"
-                            } else if self.ai_at_start {
+                            } else if self.provider_ready {
                                 "IA configurada"
                             } else {
                                 "No dispositivo"
@@ -960,6 +997,7 @@ impl AdvancedVoiceControlApp {
                         ui.label(RichText::new(crate::i18n::tr(&self.settings.locale,"INTELIGÊNCIA ARTIFICIAL")).size(11.0).strong().color(theme::muted()));
                         ui.add_space(8.0);
                         changed |= ui.checkbox(&mut self.settings.ai_enabled, t("Ativar interpretação por IA")).changed();
+                        changed|=ui.add_enabled(self.settings.ai_enabled,egui::Checkbox::new(&mut self.settings.ai_first,t("Consultar a IA primeiro, mesmo nos comandos locais (pode ter custos)"))).changed();
                         changed|=ui.checkbox(&mut self.settings.speak,t("Ler respostas informativas com a voz do Windows")).changed();
                         changed|=ui.checkbox(&mut self.settings.clarify,t("Pedir esclarecimentos se houver dúvidas")).changed();
                         ui.label(t("Serviços remotos recebem o texto e a aplicação ativa e podem ter custos. Modelos sugeridos sujeitos a disponibilidade."));
@@ -990,10 +1028,10 @@ impl AdvancedVoiceControlApp {
                             ui.add(egui::TextEdit::singleline(&mut self.key).password(true).hint_text("Nova chave API").desired_width(160.));
                             if ui.add_enabled(!self.key.is_empty(),egui::Button::new(t("Guardar chave"))).clicked(){
                                 self.settings_notice=Some(crate::vault::update(&self.settings.ai_base_url,Some(&self.key)).map_or_else(|e|e,|_|"Chave guardada.".into()));
-                                self.key.clear();self.catalog.reset();
+                                self.key.clear();self.catalog.reset();let _=self.runtime.commands.send(UserCommand::ReloadKey);
                             }
                             if ui.button(t("Remover chave")).clicked(){
-                                self.catalog.reset();self.settings_notice=Some(crate::vault::update(&self.settings.ai_base_url,None).map_or_else(|e|e,|_|"Chave removida. Reinicia para desligar a sessão.".into()));
+                                self.catalog.reset();self.settings_notice=Some(crate::vault::update(&self.settings.ai_base_url,None).map_or_else(|e|e,|_|"Chave removida.".into()));let _=self.runtime.commands.send(UserCommand::ReloadKey);
                             }
                             if self.test.is_some(){ui.spinner();}
                             else if ui.add_enabled(self.key.is_empty(),egui::Button::new(t("Testar ligação"))).clicked(){
@@ -1146,24 +1184,31 @@ impl AdvancedVoiceControlApp {
         ui.horizontal(|ui| {
             let save = ui.add_enabled(
                 self.settings_dirty,
-                egui::Button::new(RichText::new(crate::i18n::tr(&self.settings.locale,"Guardar definições")).strong().color(Color32::WHITE))
-                    .fill(theme::primary())
-                    .corner_radius(10),
+                egui::Button::new(
+                    RichText::new(crate::i18n::tr(&self.settings.locale, "Guardar definições"))
+                        .strong()
+                        .color(Color32::WHITE),
+                )
+                .fill(theme::primary())
+                .corner_radius(10),
             );
             if save.clicked() {
                 match self.settings.save(&self.settings_path) {
                     Ok(()) => {
                         self.settings_dirty = false;
                         self.apply_voice();
-                        self.settings_notice = Some(
-                            "Definições guardadas. Fecha e volta a abrir a aplicação para aplicar as alterações.".into(),
-                        );
+                        self.settings_notice =
+                            Some(t("Definições guardadas. A IA foi atualizada.").into());
                     }
                     Err(error) => self.settings_notice = Some(format!("Erro ao guardar: {error}")),
                 }
             }
             if self.settings_dirty {
-                ui.label(RichText::new(t("Existem alterações por guardar.")).size(11.5).color(theme::amber()));
+                ui.label(
+                    RichText::new(t("Existem alterações por guardar."))
+                        .size(11.5)
+                        .color(theme::amber()),
+                );
             }
         });
         if let Some(notice) = &self.settings_notice {
@@ -1178,9 +1223,11 @@ impl AdvancedVoiceControlApp {
             ui.label(RichText::new(tr(&locale, notice)).size(12.0).color(color));
         }
         ui.label(
-            RichText::new(t("As alterações entram em vigor no próximo arranque."))
-                .size(11.0)
-                .color(theme::muted()),
+            RichText::new(t(
+                "Reinicia para alterar o microfone, o modelo de voz ou os atalhos.",
+            ))
+            .size(11.0)
+            .color(theme::muted()),
         );
     }
 }

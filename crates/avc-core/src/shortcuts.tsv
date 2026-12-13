@@ -1,0 +1,79 @@
+align_left	Aplicações	Alinhar à esquerda	Align left	Alinear a la izquierda	-
+align_right	Aplicações	Alinhar à direita	Align right	Alinear a la derecha	-
+center	Aplicações	Centrar texto	Center text	Centrar texto	-
+justify	Aplicações	Justificar texto	Justify text	Justificar texto	-
+heading_one	Aplicações	Título um	Heading one	Título uno	-
+heading_two	Aplicações	Título dois	Heading two	Título dos	-
+heading_three	Aplicações	Título três	Heading three	Título tres	-
+bullet_list	Aplicações	Lista com marcas	Bullet list	Lista con viñetas	-
+spell_check	Aplicações	Verificar ortografia	Spell check	Revisar ortografía	-
+word_count	Aplicações	Contar palavras	Word count	Contar palabras	-
+new_page	Aplicações	Nova página	Page break	Salto de página	-
+larger_font	Aplicações	Aumentar letra	Increase font size	Aumentar fuente	-
+smaller_font	Aplicações	Diminuir letra	Decrease font size	Disminuir fuente	-
+replace_dialog	Aplicações	Localizar e substituir	Find and replace	Buscar y reemplazar	-
+new_sheet	Aplicações	Nova folha	New sheet	Nueva hoja	-
+filter	Aplicações	Alternar filtros	Toggle filters	Alternar filtros	-
+auto_sum	Aplicações	Soma automática	Auto sum	Autosuma	-
+create_chart	Aplicações	Criar gráfico	Create chart	Crear gráfico	-
+go_to_cell	Aplicações	Ir para célula	Go to cell	Ir a celda	-
+cell_format	Aplicações	Formatar células	Format cells	Formato de celdas	-
+new_slide	Aplicações	Novo diapositivo	New slide	Nueva diapositiva	-
+duplicate_slide	Aplicações	Duplicar diapositivo	Duplicate slide	Duplicar diapositiva	-
+start_slides	Aplicações	Iniciar apresentação	Start slideshow	Iniciar presentación	-
+present_current	Aplicações	Apresentar a partir daqui	Present from current slide	Presentar desde aquí	-
+next_slide	Aplicações	Diapositivo seguinte	Next slide	Diapositiva siguiente	-
+previous_slide	Aplicações	Diapositivo anterior	Previous slide	Diapositiva anterior	-
+end_slides	Aplicações	Terminar apresentação	End slideshow	Terminar presentación	-
+show_desktop	Sistema	Mostra o ambiente de trabalho	Show desktop	Mostrar escritorio	mostrar ambiente de trabalho;mostrar desktop;mostra o desktop
+task_manager	Sistema	Abre o gestor de tarefas	Open task manager	Abrir administrador de tareas	gestor de tarefas;abrir gestor de tarefas
+settings	Sistema	Abre as definições do Windows	Open Windows settings	Abrir configuración de Windows	abre as definicoes;abrir definicoes;definicoes do windows
+clipboard_history	Sistema	Histórico da área de transferência	Clipboard history	Historial del portapapeles	mostra o historico da area de transferencia
+new_desktop	Sistema	Novo ambiente de trabalho	New virtual desktop	Nuevo escritorio virtual	novo desktop
+next_desktop	Sistema	Ambiente de trabalho seguinte	Next desktop	Siguiente escritorio	proximo desktop
+previous_desktop	Sistema	Ambiente de trabalho anterior	Previous desktop	Escritorio anterior	desktop anterior
+next_window	Sistema	Janela seguinte	Next window	Siguiente ventana	mudar de janela;trocar de janela;proxima janela
+previous_window	Sistema	Janela anterior	Previous window	Ventana anterior	-
+open_explorer	Sistema	Abrir explorador de ficheiros	Open file explorer	Abrir explorador de archivos	abre o explorador de ficheiros
+snipping_tool	Sistema	Capturar região do ecrã	Capture screen region	Capturar región de pantalla	ferramenta de recorte;abre a ferramenta de recorte
+screenshot	Sistema	Captura de ecrã	Take screenshot	Captura de pantalla	tirar print;tirar print da tela;tirar captura de ecra
+play_pause	Sistema	Pausar música	Play or pause music	Pausar música	pausa a musica;retomar musica;reproduzir musica;play;pause
+next_track	Sistema	Próxima música	Next track	Siguiente canción	musica seguinte;passa a musica
+previous_track	Sistema	Música anterior	Previous track	Canción anterior	-
+stop_media	Sistema	Parar música	Stop music	Parar música	para a musica
+reopen_tab	Navegador	Reabrir separador	Reopen tab	Reabrir pestaña	reabre o separador;reabre o ultimo separador
+back	Navegador	Página anterior	Go back	Página anterior	voltar atras;volta atras
+forward	Navegador	Página seguinte	Go forward	Página siguiente	avanca na pagina
+refresh	Navegador	Atualizar página	Refresh page	Actualizar página	atualiza a pagina;recarregar pagina
+page_top	Navegador	Início da página	Top of page	Inicio de la página	vai para o topo
+page_bottom	Navegador	Fim da página	Bottom of page	Final de la página	vai para o fim da pagina
+bookmark	Navegador	Adicionar favorito	Bookmark page	Añadir favorito	-
+downloads	Navegador	Abrir transferências	Open downloads	Abrir descargas	mostra as transferencias;abrir downloads
+history	Navegador	Histórico do navegador	Browser history	Historial del navegador	abre o historico
+fullscreen	Navegador	Ecrã inteiro	Full screen	Pantalla completa	ecra completo;tela cheia
+zoom_reset	Navegador	Repor zoom	Reset zoom	Restablecer zoom	-
+private_window	Navegador	Janela privada	Private window	Ventana privada	janela anonima;janela de incognito
+address_bar	Navegador	Barra de endereço	Address bar	Barra de direcciones	-
+zoom_in	Aplicações	Aumentar zoom	Zoom in	Acercar	aumenta o zoom
+zoom_out	Aplicações	Diminuir zoom	Zoom out	Alejar	diminui o zoom
+copy	Aplicações	Copiar	Copy	Copiar	copia
+select_all	Aplicações	Selecionar tudo	Select all	Seleccionar todo	seleciona tudo
+find	Aplicações	Localizar	Find	Buscar en la página	procurar na pagina
+escape	Aplicações	Escape	Escape	Escape	esc
+tab	Aplicações	Tabulação	Tab key	Tabulador	tecla tab
+save	Aplicações	Guardar documento	Save document	Guardar documento	guardar;guarda o documento
+new_document	Aplicações	Novo documento	New document	Nuevo documento	-
+bold	Aplicações	Negrito	Bold	Negrita	-
+italic	Aplicações	Itálico	Italic	Cursiva	-
+underline	Aplicações	Sublinhado	Underline	Subrayado	-
+print_dialog	Aplicações	Abrir impressão	Print dialog	Abrir impresión	-
+properties	Aplicações	Propriedades do ficheiro	File properties	Propiedades del archivo	-
+rename	Aplicações	Mudar nome	Rename	Cambiar nombre	renomear
+new_folder	Aplicações	Nova pasta	New folder	Nueva carpeta	criar pasta;criar nova pasta
+search_files	Aplicações	Pesquisar ficheiros	Search files	Buscar archivos	-
+undo	Aplicações	Desfazer	Undo	Deshacer	anular
+redo	Aplicações	Refazer	Redo	Rehacer	-
+cut	Aplicações	Cortar	Cut	Cortar	recortar
+paste	Aplicações	Colar	Paste	Pegar	cola
+enter	Aplicações	Premir Enter	Press Enter	Pulsar Enter	enter
+delete	Aplicações	Premir Delete	Press Delete	Pulsar Suprimir	tecla delete

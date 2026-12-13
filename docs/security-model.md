@@ -28,7 +28,7 @@ Push-to-talk is edge-triggered. Capture runs while the configured shortcut is he
 
 ### Network and secrets
 
-Opening the AI settings can contact the selected preset to list models. Inference requires activation or a manual connection test. See [visual consent](providers.md) for the separate one-image permission. TLS is required for remote provider requests. The desktop stores keys in Windows Credential Manager. Do not commit credentials. Remote control is disabled by default and will bind to loopback unless the user explicitly pairs a LAN device.
+Opening the AI settings can contact the selected preset to list models. Inference requires activation or a manual connection test. See [visual consent](providers.md) for the separate one-image permission. TLS is required for remote provider requests. The desktop stores keys in Windows Credential Manager. Do not commit credentials. This version has no remote control listener.
 
 ### Cancellation
 

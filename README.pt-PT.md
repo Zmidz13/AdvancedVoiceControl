@@ -2,7 +2,7 @@
 
 Controla o Windows por voz ou por texto. Os comandos habituais funcionam localmente. A interpretação por IA é opcional e vem desativada.
 
-[Transferir para Windows x64](https://github.com/Zmidz13/AdvancedVoiceControl/releases/tag/v0.1.0-alpha.3) · [English](README.md)
+[Transferir para Windows x64](https://github.com/Zmidz13/AdvancedVoiceControl/releases/tag/v0.1.0-alpha.4) · [English](README.md)
 
 ![Vista geral no modo escuro](docs/images/dark.png)
 
@@ -16,6 +16,13 @@ Controla o Windows por voz ou por texto. Os comandos habituais funcionam localme
 
 Para mudar de versão, fecha a aplicação e volta a executar o instalador ou substitui os ficheiros portáteis. Ambas as versões utilizam %LOCALAPPDATA%\AdvancedVoiceControl. A desinstalação preserva os modelos, as definições e as credenciais. Para os apagar, remove primeiro as chaves nas definições e elimina a pasta de dados se já não precisares dela.
 
+## Controlar janelas
+
+- Mantém Ctrl direito premido na janela pretendida, diz «minimizar janela» e larga. Experimenta «restaurar Brave», «maximizar Brave» ou «foca o Brave».
+- Para «fechar Brave», confirma com o atalho e «sim». Se houver várias janelas, põe a pretendida em primeiro plano antes do pedido. F12 cancela.
+- Diz «mostra os números» e «clica no número três» para escolher um botão identificado. Revê o nome antes de confirmar. Para maior precisão na grelha, diz «amplia o número três» antes de escolher uma célula.
+- Pesquisa os 104 exemplos em **Comandos**. Em **Atividade**, verifica se o pedido foi interpretado localmente ou pela IA. Em **Definições → IA**, podes dar prioridade ao modelo mesmo para comandos locais. Isto pode aumentar o custo da API.
+
 ## Experimentar
 
 - «Vai ao ChatGPT» procura um separador acessível no navegador em primeiro plano. «Abre um novo separador com o ChatGPT» envia o endereço ao navegador predefinido do Windows.
@@ -27,10 +34,10 @@ Para mudar de versão, fecha a aplicação e volta a executar o instalador ou su
 
 - Em **Voz e atalhos**, altera a tecla ou ativa a escuta local contínua. Diz a frase e o comando de seguida, por exemplo «Olá Atlas, aumenta o volume». F12 suspende a escuta. Para português europeu, consulta a [instalação opcional do INESC-ID](docs/speech-models.md).
 - Em **Comandos**, guarda favoritos e frases alternativas. Em **Preferências**, escolhe o canto e a duração do indicador. «Enviado» significa que o Windows recebeu o pedido sem confirmação do resultado. Responde a perguntas com o atalho ou por escrito.
-- Em **IA**, pesquisa os modelos do serviço. Para dar contexto visual, ativa a interpretação e os pedidos de imagem, guarda e reinicia. Confirma a janela e o destino antes de cada envio. A análise da imagem só pode responder ou pedir esclarecimentos. Pode haver custos por pedido.
+- Em **IA**, pesquisa os modelos do serviço. Para dar contexto visual, ativa a interpretação e os pedidos de imagem e guarda. Confirma a janela e o destino antes de cada envio. A análise da imagem só pode responder ou pedir esclarecimentos. Pode haver custos por pedido.
 - Em **Idiomas**, escolhe português, inglês ou espanhol ou transfere francês e alemão. Algumas mensagens continuam em português.
 
-O histórico dura uma sessão. Ainda não há escrita livre, scripts do utilizador ou atualização automática. Algumas ações apenas confirmam o envio do comando.
+O histórico dura uma sessão. O ditado de uma linha exige confirmação. Não há scripts do utilizador ou atualização automática. Confirma apenas em alvos seguros. Enter e Delete podem enviar ou apagar conteúdo na aplicação ativa. Algumas ações apenas confirmam o envio do comando.
 
 [Definições](docs/images/settings.png) · [Testes e limites](docs/qa.md) · [Arquitetura](docs/architecture.md) · [Segurança](SECURITY.md) · [Contribuir](CONTRIBUTING.md) · [Roteiro](ROADMAP.md)
 

@@ -2,7 +2,26 @@
 
 The local parser is intentionally conservative. It handles common, unambiguous commands first. More complex phrasing may be passed to the optional structured-intent provider. Exact support is version-dependent; this page is updated alongside tested implementations.
 
-## Initial command families
+[Coverage and gaps](desktop-coverage.md) · [Shortcut definitions](../crates/avc-core/src/shortcuts.tsv)
+
+## Window and accessibility commands
+
+| Say | Effect |
+|---|---|
+| Minimizar janela | Minimize the window active at push-to-talk start |
+| Maximiza o Brave | Maximize a matching window |
+| Restaura o Brave | Restore a named window |
+| Foca o Brave | Bring a named window forward |
+| Fechar Brave | Request confirmation for a single Brave window |
+| Volume a 30% | Set the playback endpoint level |
+| Mostra os números | Label uniquely named visible buttons on the primary display |
+| Clica no botão Guardar | Ask to invoke the visible button named Guardar |
+| Amplia o número três | Subdivide cell 3 in an existing grid |
+| Escreve Olá mundo | Preview one line of Unicode text for confirmation |
+| Abre a pasta documentos | Request the Windows Documents folder |
+| Vai ao separador YouTube | Select a uniquely matching tab |
+
+## Other command families
 
 | Family | Example (PT-PT) | Intended action |
 |---|---|---|

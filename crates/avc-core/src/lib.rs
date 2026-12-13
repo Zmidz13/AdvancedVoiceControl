@@ -13,3 +13,6 @@ pub use engine::{
     RunReport,
 };
 pub use policy::{PolicyDecision, SafetyPolicy};
+
+pub mod shortcuts;
+pub use shortcuts::{Scope, Shortcut};

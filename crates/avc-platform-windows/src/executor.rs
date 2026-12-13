@@ -5,10 +5,10 @@ use std::{env, fs, path::PathBuf, process::Command, thread, time::Duration};
 use windows_sys::Win32::{
     Foundation::POINT,
     UI::Input::KeyboardAndMouse::{
-        KEYEVENTF_KEYUP, MOUSEEVENTF_WHEEL, VK_CONTROL, VK_F4, VK_MENU, VK_SHIFT, VK_TAB,
-        VK_VOLUME_DOWN, VK_VOLUME_MUTE, VK_VOLUME_UP, keybd_event, mouse_event,
+        KEYEVENTF_KEYUP, MOUSEEVENTF_WHEEL, VK_CONTROL, VK_SHIFT, VK_TAB, VK_VOLUME_DOWN,
+        VK_VOLUME_MUTE, VK_VOLUME_UP, keybd_event, mouse_event,
     },
-    UI::WindowsAndMessaging::{GetCursorPos, SetCursorPos},
+    UI::WindowsAndMessaging::{GetCursorPos, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SetCursorPos},
 };
 
 pub struct WindowsExecutor {
@@ -37,6 +37,12 @@ impl WindowsExecutor {
         let mut candidates = Vec::new();
 
         match app.to_lowercase().as_str() {
+            "mspaint" => candidates.push(PathBuf::from(r"C:\Windows\System32\mspaint.exe")),
+            "taskmgr" => candidates.push(PathBuf::from(r"C:\Windows\System32\Taskmgr.exe")),
+            "zoom" => candidates.push(
+                PathBuf::from(env::var_os("APPDATA").unwrap_or_default())
+                    .join(r"Zoom\bin\Zoom.exe"),
+            ),
             "discord" => {
                 if let Ok(entries) = fs::read_dir(local.join("Discord")) {
                     let mut versions: Vec<_> = entries
@@ -258,33 +264,6 @@ impl WindowsExecutor {
             verified: true,
         })
     }
-
-    fn close_foreground(app: &str) -> Result<ActionOutcome, String> {
-        let process = crate::foreground_process_name()
-            .unwrap_or_default()
-            .to_lowercase();
-        let needle = app.to_lowercase();
-        let matches = match needle.as_str() {
-            "word" => process == "winword.exe",
-            "excel" => process == "excel.exe",
-            "powerpoint" => process == "powerpnt.exe",
-            "edge" => process == "msedge.exe",
-            "vscode" => process == "code.exe",
-            "chrome" | "brave" | "firefox" | "discord" | "spotify" | "notepad" | "outlook"
-            | "teams" => process == format!("{needle}.exe"),
-            _ => false,
-        };
-        if !matches {
-            return Err(format!(
-                "A janela em primeiro plano não parece pertencer a {app}. Nada foi fechado."
-            ));
-        }
-        Self::combo(&[VK_MENU], VK_F4);
-        Ok(ActionOutcome {
-            summary: format!("Atalho para fechar enviado à janela de {app} em primeiro plano."),
-            verified: false,
-        })
-    }
 }
 
 impl WindowsExecutor {
@@ -292,8 +271,17 @@ impl WindowsExecutor {
         matches!(
             action,
             Action::Stop
+                | Action::Shortcut { .. }
                 | Action::OpenApp { .. }
                 | Action::CloseApp { .. }
+                | Action::FocusApp { .. }
+                | Action::TypeText { .. }
+                | Action::MinimizeWindow { .. }
+                | Action::MaximizeWindow { .. }
+                | Action::RestoreWindow { .. }
+                | Action::InvokeButton { .. }
+                | Action::OpenFolder { .. }
+                | Action::SetVolume { .. }
                 | Action::VolumeUp { .. }
                 | Action::VolumeDown { .. }
                 | Action::VolumeMute
@@ -324,8 +312,13 @@ impl ActionExecutor for WindowsExecutor {
         cancel.check().map_err(|error| error.to_string())?;
         if matches!(
             action,
-            Action::BrowserCloseTab | Action::CloseApp { .. } | Action::NamedTab { .. }
-        ) && (context.foreground_title.is_none()
+            Action::BrowserCloseTab | Action::NamedTab { .. } | Action::InvokeButton { .. }
+        ) && (context.window.is_none()
+            || crate::identity(unsafe {
+                windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow()
+            } as usize)
+                != context.window
+            || context.foreground_title.is_none()
             || crate::foreground_context()
                 != (
                     context.foreground_application.clone(),
@@ -335,34 +328,119 @@ impl ActionExecutor for WindowsExecutor {
             return Err("A janela mudou. Repete o pedido com o alvo em primeiro plano.".into());
         }
         match action {
-            Action::WindowsTheme{dark}=>crate::automation::run(if *dark{"dark"}else{"light"},cancel),
-            Action::NamedTab{site,close}=>match (site.as_str(),close){
-                ("chatgpt",false)=>crate::automation::run("chatgpt",cancel),
-                ("x",true)=>crate::automation::run("closeX",cancel),
-                _=>Err("Não foi possível identificar o site com segurança.".into())
+            Action::Shortcut { key } => {
+                if key.scope() == avc_core::Scope::Browser {
+                    self.ensure_browser(false)?;
+                }
+                crate::shortcuts::run(*key, context)
+            }
+            Action::InvokeButton { label } => {
+                crate::automation::target("button", label, context, cancel)
+            }
+            Action::SetVolume { level } => crate::volume::set(*level),
+            Action::OpenFolder { folder } => {
+                let arg = match folder.as_str() {
+                    "downloads" => "shell:Downloads",
+                    "pictures" => "shell:My Pictures",
+                    "documents" => "shell:Personal",
+                    "desktop" => "shell:Desktop",
+                    "music" => "shell:My Music",
+                    "videos" => "shell:My Video",
+                    _ => return Err("Pasta desconhecida.".into()),
+                };
+                Command::new(r"C:\Windows\explorer.exe")
+                    .arg(arg)
+                    .spawn()
+                    .map_err(|e| e.to_string())?;
+                Ok(ActionOutcome {
+                    summary: "Pasta pedida ao Explorador.".into(),
+                    verified: false,
+                })
+            }
+            Action::WindowsTheme { dark } => {
+                crate::automation::run(if *dark { "dark" } else { "light" }, cancel)
+            }
+            Action::NamedTab { site, close } => match (site.as_str(), close) {
+                ("chatgpt", false) => crate::automation::run("chatgpt", cancel),
+                ("x", true) => crate::automation::run("closeX", cancel),
+                _ => crate::automation::target(
+                    if *close { "closeNamed" } else { "selectNamed" },
+                    site,
+                    context,
+                    cancel,
+                ),
             },
-            Action::Stop => { cancel.cancel(); Ok(ActionOutcome { summary: "Cancelamento solicitado.".into(), verified: true }) }
+            Action::Stop => {
+                cancel.cancel();
+                Ok(ActionOutcome {
+                    summary: "Cancelamento solicitado.".into(),
+                    verified: true,
+                })
+            }
             Action::OpenApp { app } => Self::launch(app),
-            Action::CloseApp { app } => Self::close_foreground(app),
+            Action::CloseApp { app } => crate::windows::close(app, context),
+            Action::FocusApp { app } => crate::windows::focus(app, context),
+            Action::MinimizeWindow { app } => {
+                crate::windows::state(app.as_deref(), context, SW_MINIMIZE)
+            }
+            Action::MaximizeWindow { app } => {
+                crate::windows::state(app.as_deref(), context, SW_MAXIMIZE)
+            }
+            Action::RestoreWindow { app } => {
+                crate::windows::state(app.as_deref(), context, SW_RESTORE)
+            }
             Action::VolumeUp { steps } => {
-                for _ in 0..(*steps).clamp(1, 10) { cancel.check().map_err(|e|e.to_string())?; Self::key(VK_VOLUME_UP); }
-                Ok(ActionOutcome { summary: "Volume do sistema aumentado.".into(), verified: false })
+                for _ in 0..(*steps).clamp(1, 10) {
+                    cancel.check().map_err(|e| e.to_string())?;
+                    Self::key(VK_VOLUME_UP);
+                }
+                Ok(ActionOutcome {
+                    summary: "Volume do sistema aumentado.".into(),
+                    verified: false,
+                })
             }
             Action::VolumeDown { steps } => {
-                for _ in 0..(*steps).clamp(1, 10) { cancel.check().map_err(|e|e.to_string())?; Self::key(VK_VOLUME_DOWN); }
-                Ok(ActionOutcome { summary: "Volume do sistema reduzido.".into(), verified: false })
+                for _ in 0..(*steps).clamp(1, 10) {
+                    cancel.check().map_err(|e| e.to_string())?;
+                    Self::key(VK_VOLUME_DOWN);
+                }
+                Ok(ActionOutcome {
+                    summary: "Volume do sistema reduzido.".into(),
+                    verified: false,
+                })
             }
             Action::VolumeMute => {
                 Self::key(VK_VOLUME_MUTE);
-                Ok(ActionOutcome { summary: "Estado de silêncio do sistema alternado.".into(), verified: false })
+                Ok(ActionOutcome {
+                    summary: "Estado de silêncio do sistema alternado.".into(),
+                    verified: false,
+                })
             }
-            Action::BrowserNewTab => self.browser_shortcut(&[VK_CONTROL], b'T' as u16, "nova aba", true,cancel),
-            Action::BrowserCloseTab => crate::automation::run("current",cancel),
-            Action::BrowserNextTab => self.browser_shortcut(&[VK_CONTROL], VK_TAB, "separador seguinte", false,cancel),
-            Action::BrowserPreviousTab => self.browser_shortcut(&[VK_CONTROL, VK_SHIFT], VK_TAB, "separador anterior", false,cancel),
+            Action::BrowserNewTab => {
+                self.browser_shortcut(&[VK_CONTROL], b'T' as u16, "nova aba", true, cancel)
+            }
+            Action::BrowserCloseTab => crate::automation::run("current", cancel),
+            Action::BrowserNextTab => {
+                self.browser_shortcut(&[VK_CONTROL], VK_TAB, "separador seguinte", false, cancel)
+            }
+            Action::BrowserPreviousTab => self.browser_shortcut(
+                &[VK_CONTROL, VK_SHIFT],
+                VK_TAB,
+                "separador anterior",
+                false,
+                cancel,
+            ),
             Action::BrowserGoToTab { index } => {
-                if !(1..=9).contains(index) { return Err("O número do separador tem de estar entre 1 e 9.".into()); }
-                self.browser_shortcut(&[VK_CONTROL], b'0' as u16 + u16::from(*index), "selecionar separador", false,cancel)
+                if !(1..=9).contains(index) {
+                    return Err("O número do separador tem de estar entre 1 e 9.".into());
+                }
+                self.browser_shortcut(
+                    &[VK_CONTROL],
+                    b'0' as u16 + u16::from(*index),
+                    "selecionar separador",
+                    false,
+                    cancel,
+                )
             }
             Action::BrowserOpenUrl { url } => Self::open_url(url),
             Action::BrowserSearch { query, engine } => {
@@ -377,10 +455,15 @@ impl ActionExecutor for WindowsExecutor {
             }
             Action::Scroll { direction, amount } => Self::scroll(*direction, *amount, cancel),
             Action::ScrollContinuously { direction } => {
-                let delta: i32 = match direction { Direction::Up | Direction::Left => 120, Direction::Down | Direction::Right => -120 };
+                let delta: i32 = match direction {
+                    Direction::Up | Direction::Left => 120,
+                    Direction::Down | Direction::Right => -120,
+                };
                 loop {
                     cancel.check().map_err(|error| error.to_string())?;
-                    unsafe { mouse_event(MOUSEEVENTF_WHEEL, 0, 0, delta, 0); }
+                    unsafe {
+                        mouse_event(MOUSEEVENTF_WHEEL, 0, 0, delta, 0);
+                    }
                     thread::sleep(Duration::from_millis(90));
                 }
             }
@@ -392,12 +475,21 @@ impl ActionExecutor for WindowsExecutor {
                     cancel.check().map_err(|error| error.to_string())?;
                     thread::sleep(Duration::from_millis(25));
                 }
-                Ok(ActionOutcome { summary: "Espera concluída.".into(), verified: true })
+                Ok(ActionOutcome {
+                    summary: "Espera concluída.".into(),
+                    verified: true,
+                })
             }
-            Action::TypeText { .. } => Err("A escrita de texto só será ativada quando a camada de entrada Unicode e proteção de foco estiver concluída.".into()),
-            Action::AskUser { question } => Err(format!("É necessária uma resposta do utilizador: {question}")),
-            Action::DeleteFile { .. } | Action::SendMessage { .. } | Action::Shutdown | Action::Restart =>
-                Err("Esta ação de alto impacto ainda não está implementada nesta versão.".into()),
+            Action::TypeText { text } => crate::shortcuts::type_text(text, context),
+            Action::AskUser { question } => Err(format!(
+                "É necessária uma resposta do utilizador: {question}"
+            )),
+            Action::DeleteFile { .. }
+            | Action::SendMessage { .. }
+            | Action::Shutdown
+            | Action::Restart => {
+                Err("Esta ação de alto impacto ainda não está implementada nesta versão.".into())
+            }
         }
     }
 }

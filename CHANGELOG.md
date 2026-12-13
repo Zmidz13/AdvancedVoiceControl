@@ -4,6 +4,12 @@ All notable changes to AdvancedVoiceControl are documented here.
 
 ## [Unreleased]
 
+## [0.1.0-alpha.4] - 2026-12-13
+
+- Control individual windows by name or by focus. Closing requires confirmation and never kills the process. Fix Portuguese speech recognitions such as “fechar breve” in application commands.
+- Search 104 desktop examples, including browser, media, keyboard, Explorer and Office shortcuts. Use “show numbers” to label accessible buttons or “zoom cell 3” to refine the grid.
+- Choose local-first or optional AI-first routing. Saved provider changes take effect immediately. Remote interpretation can incur charges. Explicit one-line dictation asks for confirmation.
+
 ## [0.1.0-alpha.3] - 2026-12-13
 
 - Choose a shortcut or an optional wake phrase. Continuous local listening starts only if enabled. Use F12 to stop.

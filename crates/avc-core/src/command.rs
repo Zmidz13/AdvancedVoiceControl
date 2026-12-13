@@ -53,8 +53,8 @@ fn spoken_count(text: &str, default: u8) -> u8 {
                 _ => None,
             })
         })
+        .map(|n| n.clamp(1, 20))
         .unwrap_or(default)
-        .clamp(1, 20)
 }
 
 fn direction(text: &str) -> Option<Direction> {
@@ -71,9 +71,89 @@ fn direction(text: &str) -> Option<Direction> {
     }
 }
 
+const APPS: &[(&str, &str)] = &[
+    ("zoom", "zoom"),
+    ("paint", "mspaint"),
+    ("gestor de tarefas", "taskmgr"),
+    ("task manager", "taskmgr"),
+    ("google chrome", "chrome"),
+    ("chrome", "chrome"),
+    ("brave", "brave"),
+    ("discord", "discord"),
+    ("edge", "edge"),
+    ("firefox", "firefox"),
+    ("spotify", "spotify"),
+    ("calculadora", "calculator"),
+    ("calculator", "calculator"),
+    ("bloco de notas", "notepad"),
+    ("bloc de notas", "notepad"),
+    ("notepad", "notepad"),
+    ("explorador de ficheiros", "explorer"),
+    ("explorador de archivos", "explorer"),
+    ("file explorer", "explorer"),
+    ("explorador", "explorer"),
+    ("word", "word"),
+    ("excel", "excel"),
+    ("powerpoint", "powerpoint"),
+    ("outlook", "outlook"),
+    ("teams", "teams"),
+    ("vscode", "vscode"),
+    ("visual studio code", "vscode"),
+];
+fn window_command(text: &str) -> Option<Action> {
+    let (verb, target) = text.split_once(' ').unwrap_or((text, ""));
+    let target = [
+        "a janela do ",
+        "a janela da ",
+        "janela do ",
+        "janela da ",
+        "o ",
+        "a ",
+        "the ",
+        "la ",
+        "el ",
+    ]
+    .into_iter()
+    .find_map(|prefix| target.strip_prefix(prefix))
+    .unwrap_or(target);
+
+    let app = match target {
+        "" | "janela" | "janela atual" | "janela ativa" | "esta janela" | "window"
+        | "this window" | "active window" | "ventana" => None,
+        name => Some(APPS.iter().find(|(alias, _)| name == *alias)?.1.to_owned()),
+    };
+    Some(match verb {
+        "focar" | "foca" | "focus" | "activar" | "ativar" | "ativa" => {
+            Action::FocusApp { app: app? }
+        }
+        "minimizar" | "minimiza" | "minimize" | "minimise" => Action::MinimizeWindow { app },
+        "maximizar" | "maximiza" | "maximize" | "maximise" => Action::MaximizeWindow { app },
+        "restaurar" | "restaura" | "restore" => Action::RestoreWindow { app },
+        "fechar" | "fecha" | "close" | "cerrar" | "cierra" => Action::CloseApp {
+            app: if target.is_empty() {
+                return None;
+            } else {
+                app.unwrap_or_else(|| "active".into())
+            },
+        },
+        _ => return None,
+    })
+}
+
 pub fn parse_local(input: &str) -> Option<ActionPlan> {
     let raw = input.trim();
     let raw_lower = raw.to_lowercase();
+    if let Some((verb, body)) = raw.split_once(char::is_whitespace)
+        && matches!(
+            normalize_command(verb.trim_end_matches(':')).as_str(),
+            "escreve" | "escrever" | "dita" | "ditar" | "type" | "dictate" | "escribe" | "escribir"
+        )
+        && !body.trim().is_empty()
+    {
+        return Some(ActionPlan::single(Action::TypeText {
+            text: body.trim().into(),
+        }));
+    }
     if (raw_lower.starts_with("abre ")
         || raw_lower.starts_with("abrir ")
         || raw_lower.starts_with("open "))
@@ -89,6 +169,85 @@ pub fn parse_local(input: &str) -> Option<ActionPlan> {
         .trim_end_matches('.')
         .trim()
         .to_owned();
+    if let Some(n) = [
+        "volume ",
+        "volume a ",
+        "volume para ",
+        "define o volume para ",
+        "poe o volume a ",
+        "set volume to ",
+        "volumen al ",
+    ]
+    .iter()
+    .find_map(|prefix| {
+        text.strip_prefix(prefix)
+            .and_then(|v| v.trim_end_matches(" por cento").parse::<u8>().ok())
+    }) {
+        return Some(ActionPlan::single(Action::SetVolume { level: n }));
+    }
+    for prefix in [
+        "abre a pasta ",
+        "abrir pasta ",
+        "open folder ",
+        "abrir carpeta ",
+    ] {
+        if let Some(name) = text.strip_prefix(prefix) {
+            let folder = match name {
+                "documentos" | "documents" => "documents",
+                "transferencias" | "descargas" | "downloads" => "downloads",
+                "imagens" | "imagenes" | "pictures" => "pictures",
+                "musica" | "music" => "music",
+                "videos" => "videos",
+                "ambiente de trabalho" | "desktop" | "escritorio" => "desktop",
+                _ => return None,
+            };
+            return Some(ActionPlan::single(Action::OpenFolder {
+                folder: folder.into(),
+            }));
+        }
+    }
+    for prefix in [
+        "clica no botão ",
+        "clicar no botão ",
+        "clica no botao ",
+        "clicar no botao ",
+        "click button ",
+        "pulsa el botón ",
+    ] {
+        if raw_lower.starts_with(prefix) {
+            return Some(ActionPlan::single(Action::InvokeButton {
+                label: raw
+                    .chars()
+                    .skip(prefix.chars().count())
+                    .collect::<String>()
+                    .trim_end_matches('.')
+                    .into(),
+            }));
+        }
+    }
+    for prefix in [
+        "vai ao separador ",
+        "vai para o separador ",
+        "seleciona o separador ",
+        "switch to tab ",
+        "ir a la pestaña ",
+    ] {
+        if let Some(site) = text.strip_prefix(prefix)
+            && site.parse::<u8>().is_err()
+            && spoken_count(site, 0) == 0
+        {
+            return Some(ActionPlan::single(Action::NamedTab {
+                site: site.into(),
+                close: false,
+            }));
+        }
+    }
+    if let Some(key) = crate::shortcuts::parse(&text) {
+        return Some(ActionPlan::single(Action::Shortcut { key }));
+    }
+    if let Some(action) = window_command(&text) {
+        return Some(ActionPlan::single(action));
+    }
     match text.as_str() {
         "ativa o modo escuro" | "ativar modo escuro" | "dark mode" | "modo oscuro" => {
             return Some(ActionPlan::single(Action::WindowsTheme { dark: true }));
@@ -105,6 +264,8 @@ pub fn parse_local(input: &str) -> Option<ActionPlan> {
         _ => {}
     }
     for prefix in [
+        "fechar o separador do ",
+        "fechar separador ",
         "fecha o separador do ",
         "fecha a aba do ",
         "close tab ",
@@ -169,6 +330,7 @@ pub fn parse_local(input: &str) -> Option<ActionPlan> {
         || text.starts_with("abrir la ")
     {
         let site_aliases = [
+            ("whatsapp", "https://web.whatsapp.com/"),
             ("chatgpt", "https://chatgpt.com"),
             ("youtube", "https://www.youtube.com"),
             ("reddit", "https://www.reddit.com"),
@@ -179,32 +341,8 @@ pub fn parse_local(input: &str) -> Option<ActionPlan> {
                 url: (*url).to_owned(),
             }));
         }
-        let app_aliases = [
-            ("google chrome", "chrome"),
-            ("chrome", "chrome"),
-            ("brave", "brave"),
-            ("discord", "discord"),
-            ("edge", "edge"),
-            ("firefox", "firefox"),
-            ("spotify", "spotify"),
-            ("calculadora", "calculator"),
-            ("calculator", "calculator"),
-            ("bloco de notas", "notepad"),
-            ("bloc de notas", "notepad"),
-            ("notepad", "notepad"),
-            ("explorador de ficheiros", "explorer"),
-            ("explorador de archivos", "explorer"),
-            ("file explorer", "explorer"),
-            ("explorador", "explorer"),
-            ("word", "word"),
-            ("excel", "excel"),
-            ("powerpoint", "powerpoint"),
-            ("outlook", "outlook"),
-            ("teams", "teams"),
-            ("vscode", "vscode"),
-            ("visual studio code", "vscode"),
-        ];
-        if let Some((_, app)) = app_aliases.iter().find(|(alias, _)| text.contains(alias)) {
+
+        if let Some((_, app)) = APPS.iter().find(|(alias, _)| text.contains(alias)) {
             return Some(ActionPlan::single(Action::OpenApp {
                 app: (*app).to_owned(),
             }));
@@ -215,35 +353,6 @@ pub fn parse_local(input: &str) -> Option<ActionPlan> {
         {
             return Some(ActionPlan::single(Action::BrowserOpenUrl {
                 url: url.to_owned(),
-            }));
-        }
-    }
-
-    if text.starts_with("fecha ")
-        || text.starts_with("fechar ")
-        || text.starts_with("close ")
-        || text.starts_with("cierra ")
-        || text.starts_with("cerrar ")
-    {
-        let app_aliases = [
-            ("discord", "discord"),
-            ("brave", "brave"),
-            ("chrome", "chrome"),
-            ("edge", "edge"),
-            ("firefox", "firefox"),
-            ("spotify", "spotify"),
-            ("word", "word"),
-            ("excel", "excel"),
-            ("powerpoint", "powerpoint"),
-            ("outlook", "outlook"),
-            ("teams", "teams"),
-            ("vscode", "vscode"),
-            ("notepad", "notepad"),
-            ("bloco de notas", "notepad"),
-        ];
-        if let Some((_, app)) = app_aliases.iter().find(|(alias, _)| text.contains(alias)) {
-            return Some(ActionPlan::single(Action::CloseApp {
-                app: (*app).to_owned(),
             }));
         }
     }
@@ -329,7 +438,14 @@ pub fn parse_local(input: &str) -> Option<ActionPlan> {
     }
     if matches!(
         text.as_str(),
-        "fecha aba" | "fecha o separador" | "close tab" | "cierra la pestaña" | "cerrar pestaña"
+        "fechar separador"
+            | "fechar o separador"
+            | "fecha separador"
+            | "fecha aba"
+            | "fecha o separador"
+            | "close tab"
+            | "cierra la pestaña"
+            | "cerrar pestaña"
     ) {
         return Some(ActionPlan::single(Action::BrowserCloseTab));
     }
@@ -517,4 +633,72 @@ fn distinguishes_tabs_and_punctuated_stop() {
             .actions[0],
         Action::BrowserOpenUrl { .. }
     ));
+}
+
+#[test]
+fn desktop_window_requests() {
+    for (text, action) in [
+        (
+            "Fechar Brave.",
+            Action::CloseApp {
+                app: "brave".into(),
+            },
+        ),
+        ("Minimizar janela", Action::MinimizeWindow { app: None }),
+        ("Minimiza a janela.", Action::MinimizeWindow { app: None }),
+        (
+            "Maximiza o Brave",
+            Action::MaximizeWindow {
+                app: Some("brave".into()),
+            },
+        ),
+        (
+            "Restaura a janela do Chrome",
+            Action::RestoreWindow {
+                app: Some("chrome".into()),
+            },
+        ),
+    ] {
+        assert_eq!(parse_local(text), Some(ActionPlan::single(action)));
+    }
+    assert!(window_command("fecha o separador do brave").is_none());
+    assert!(window_command("fecha password").is_none());
+}
+
+#[test]
+fn dictation_is_literal_and_confirmed() {
+    let plan = parse_local("Escreve: Olá, Brave!").unwrap();
+    assert_eq!(
+        plan.actions,
+        [Action::TypeText {
+            text: "Olá, Brave!".into()
+        }]
+    );
+    assert!(plan.actions[0].requires_confirmation());
+    assert!(
+        parse_local("escreve oi\nEnter")
+            .unwrap()
+            .validate_shape(1)
+            .is_err()
+    );
+}
+
+#[test]
+fn scoped_desktop_tools() {
+    assert_eq!(
+        parse_local("Volume a 37%."),
+        Some(ActionPlan::single(Action::SetVolume { level: 37 }))
+    );
+    assert!(
+        parse_local("volume 101")
+            .unwrap()
+            .validate_shape(1)
+            .is_err()
+    );
+    assert!(parse_local("abre a pasta ../privado").is_none());
+    assert!(parse_local("clica no botão Guardar").unwrap().actions[0].requires_confirmation());
+    assert_eq!(
+        parse_local("vai para o separador 2").unwrap().actions,
+        [Action::BrowserGoToTab { index: 2 }]
+    );
 }

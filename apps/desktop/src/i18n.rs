@@ -21,6 +21,24 @@ pub fn column(locale: &str) -> usize {
 }
 pub fn tr<'a>(locale: &str, key: &'a str) -> &'a str {
     let extended = match key {
+        "Consultar a IA primeiro, mesmo nos comandos locais (pode ter custos)" => Some([
+            "Ask AI first, even for local commands (may incur costs)",
+            "Consultar primero a la IA incluso para órdenes locales (puede tener costes)",
+            "Consulter l’IA en priorité, même en local (frais possibles)",
+            "KI zuerst fragen, auch bei lokalen Befehlen (evtl. kostenpflichtig)",
+        ]),
+        "Definições guardadas. A IA foi atualizada." => Some([
+            "Settings saved. AI updated.",
+            "Ajustes guardados. IA actualizada.",
+            "Paramètres enregistrés. IA mise à jour.",
+            "Einstellungen gespeichert. KI aktualisiert.",
+        ]),
+        "Reinicia para alterar o microfone, o modelo de voz ou os atalhos." => Some([
+            "Restart for microphone, speech model or shortcut changes.",
+            "Reinicia para cambiar micrófono, modelo de voz o atajos.",
+            "Redémarrer pour changer de micro, de modèle vocal ou de raccourcis.",
+            "Für Mikrofon, Sprachmodell oder Tastenkürzel neu starten.",
+        ]),
         "Inferior direito" => Some([
             "Bottom right",
             "Abajo a la derecha",
@@ -147,6 +165,22 @@ pub fn examples(locale: &str) -> impl Iterator<Item = (&'static str, &'static st
                     .unwrap_or(row.nth(index)?),
             ))
         })
+        .chain(
+            include_str!("locales/windows.tsv")
+                .lines()
+                .filter_map(move |line| {
+                    let mut row = line.split('\t');
+                    Some((
+                        row.next()?,
+                        row.nth(if extra.is_some() { 1 } else { index })?,
+                    ))
+                }),
+        )
+        .chain(avc_core::shortcuts::examples(if extra.is_some() {
+            1
+        } else {
+            index
+        }))
 }
 #[cfg(test)]
 mod tests {

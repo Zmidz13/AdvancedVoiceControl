@@ -32,6 +32,7 @@ pub struct AppSettings {
     pub speech_language: String,
     pub speech_threads: u8,
     pub ai_enabled: bool,
+    pub ai_first: bool,
     pub ai_model: String,
     pub ai_base_url: String,
     pub default_browser: String,
@@ -67,6 +68,7 @@ impl Default for AppSettings {
             speech_language: "pt".into(),
             speech_threads: 6,
             ai_enabled: false,
+            ai_first: false,
             ai_model: "deepseek-flash".into(),
             ai_base_url: "https://api.deepseek.com".into(),
             default_browser: "brave".into(),
@@ -138,6 +140,7 @@ impl AppSettings {
             speech_threads: read_integer(document, "speech", "threads")
                 .unwrap_or(defaults.speech_threads as i64)
                 .clamp(1, 16) as u8,
+            ai_first: read_bool(document, "ai", "prefer_provider").unwrap_or(false),
             ai_enabled: read_bool(document, "ai", "enabled").unwrap_or(defaults.ai_enabled),
             ai_model: read_string(document, "ai", "model").unwrap_or(defaults.ai_model),
             ai_base_url: read_string(document, "ai", "base_url").unwrap_or(defaults.ai_base_url),
@@ -313,6 +316,12 @@ impl AppSettings {
             "feedback",
             Value::Boolean(self.feedback),
         )?;
+        set_value(
+            &mut document,
+            "ai",
+            "prefer_provider",
+            Value::Boolean(self.ai_first),
+        )?;
         set_value(&mut document, "ai", "vision", Value::Boolean(self.vision))?;
         let serialized = toml::to_string_pretty(&document)
             .map_err(|error| format!("Não foi possível serializar as definições: {error}"))?;
@@ -477,6 +486,7 @@ mod tests {
             input_device: "Microphone test".into(),
             speech_language: "en".into(),
             speech_threads: 8,
+            ai_first: true,
             ai_enabled: true,
             default_browser: "chrome".into(),
             max_actions: 18,
@@ -509,7 +519,7 @@ mod tests {
         assert_eq!(loaded.input_device, "Microphone test");
         assert_eq!(loaded.speech_language, "en");
         assert_eq!(loaded.speech_threads, 8);
-        assert!(loaded.ai_enabled);
+        assert!(loaded.ai_enabled && loaded.ai_first);
         assert_eq!(loaded.default_browser, "chrome");
         assert_eq!(loaded.max_actions, 18);
         let _ = fs::remove_file(path);

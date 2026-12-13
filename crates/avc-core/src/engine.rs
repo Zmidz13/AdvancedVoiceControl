@@ -8,6 +8,8 @@ use thiserror::Error;
 #[derive(Debug, Clone, Default)]
 pub struct ExecutionContext {
     pub locale: String,
+    /// Local window handle and owning process. Never included in provider requests.
+    pub window: Option<(usize, u32)>,
     pub foreground_application: Option<String>,
     pub foreground_title: Option<String>,
 }
@@ -98,6 +100,37 @@ impl CommandEngine {
             .map_err(EngineError::Provider)
     }
 
+    /// The flag reports recovery from a provider error. Never retry a dispatched action.
+    pub fn plan_with_preference(
+        &self,
+        transcript: &str,
+        context: &ExecutionContext,
+        provider: Option<&dyn IntentProvider>,
+        prefer: bool,
+    ) -> Result<(ActionPlan, bool), EngineError> {
+        if prefer && let Some(provider) = provider {
+            self.cancel.check().map_err(|_| EngineError::Cancelled)?;
+            let local = crate::parse_local(transcript);
+            if let Some(plan) = &local
+                && matches!(
+                    plan.actions.as_slice(),
+                    [Action::Stop] | [Action::TypeText { .. }]
+                )
+            {
+                return Ok((plan.clone(), false));
+            }
+            let result = provider.interpret(transcript, context);
+            self.cancel.check().map_err(|_| EngineError::Cancelled)?;
+            return match result {
+                Ok(plan) => Ok((plan, false)),
+                Err(reason) => local
+                    .map(|plan| (plan, true))
+                    .ok_or(EngineError::Provider(reason)),
+            };
+        }
+        self.plan(transcript, context, provider).map(|p| (p, false))
+    }
+
     pub fn execute(
         &self,
         plan: &ActionPlan,
@@ -185,4 +218,44 @@ mod tests {
             .unwrap();
         assert_eq!(report.needs_confirmation, vec![0]);
     }
+}
+
+#[test]
+fn provider_preference_reaches_ai_but_preserves_offline_and_stop() {
+    struct Model;
+    impl IntentProvider for Model {
+        fn interpret(&self, s: &str, _: &ExecutionContext) -> Result<ActionPlan, String> {
+            match s {
+                "minimizar janela" => Ok(ActionPlan::single(Action::MaximizeWindow { app: None })),
+                "fechar brave" => Err("offline".into()),
+                _ => panic!("reserved local command reached model"),
+            }
+        }
+    }
+    let engine = CommandEngine::default();
+    let route = |s, first| {
+        engine
+            .plan_with_preference(s, &Default::default(), Some(&Model), first)
+            .unwrap()
+    };
+    assert!(matches!(
+        route("minimizar janela", false).0.actions[0],
+        Action::MinimizeWindow { .. }
+    ));
+    assert!(matches!(
+        route("minimizar janela", true).0.actions[0],
+        Action::MaximizeWindow { .. }
+    ));
+    let (plan, recovered) = route("fechar brave", true);
+    assert!(recovered && plan.actions[0].requires_confirmation());
+    assert_eq!(route("para", true).0.actions, [Action::Stop]);
+    assert!(matches!(
+        route("escreve teste", true).0.actions[0],
+        Action::TypeText { .. }
+    ));
+    engine.cancel.cancel();
+    assert!(matches!(
+        engine.plan_with_preference("fechar brave", &Default::default(), Some(&Model), true),
+        Err(EngineError::Cancelled)
+    ));
 }

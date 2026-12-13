@@ -54,3 +54,7 @@ Run **./scripts/check.ps1 -Offline** after dependencies are cached. Add **-Relea
 ## Licensing
 
 By submitting a contribution, you agree that it is provided under the repository's MIT OR Apache-2.0 dual license. You retain copyright in your contribution.
+
+## Adding a desktop shortcut
+
+Add a typed entry to crates/avc-core/src/shortcuts.rs and a corresponding row at the same position in shortcuts.tsv. The columns are identifier, group, Portuguese, English, Spanish and additional aliases separated by semicolons. Use a dash for no extra aliases. Add the Windows chord in crates/avc-platform-windows/src/shortcuts.rs. Choose a scope and cover confirmation and focus changes. The model prompt and command library derive from this catalogue. Check the locale tests before submitting.
