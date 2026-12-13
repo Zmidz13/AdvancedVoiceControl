@@ -1,0 +1,10 @@
+[package]
+name = "avc-provider"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+avc-core = { path = "../avc-core" }
+reqwest.workspace = true
+serde_json.workspace = true

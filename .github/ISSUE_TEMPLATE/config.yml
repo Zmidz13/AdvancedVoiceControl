@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and community support
+    url: https://github.com/Zmidz13/AdvancedVoiceControl/discussions
+    about: Ask questions and share workflows in GitHub Discussions.
+  - name: Security vulnerability
+    url: https://github.com/Zmidz13/AdvancedVoiceControl/security/advisories/new
+    about: Report vulnerabilities privately. Do not publish exploit details in an issue.

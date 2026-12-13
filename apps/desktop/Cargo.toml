@@ -1,0 +1,21 @@
+[package]
+name = "avc-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+avc-core = { path = "../../crates/avc-core" }
+avc-platform-windows = { path = "../../crates/avc-platform-windows" }
+avc-provider = { path = "../../crates/avc-provider" }
+avc-speech = { path = "../../crates/avc-speech" }
+crossbeam-channel.workspace = true
+dotenvy.workspace = true
+eframe.workspace = true
+egui.workspace = true
+parking_lot.workspace = true
+toml.workspace = true
+tracing.workspace = true
+tracing-appender.workspace = true
+tracing-subscriber.workspace = true

@@ -1,0 +1,53 @@
+# Roadmap
+
+This roadmap describes intended work, not a promise that every item is already implemented. Feature status is updated as code and tests land.
+
+## 0.1 — Native foundation
+
+- [ ] Rust workspace and typed action model
+- [ ] Local-first command parser (PT-PT, EN, ES)
+- [ ] Right-Ctrl push-to-talk with microphone-open/close lifecycle
+- [ ] Local Whisper transcription with downloadable GGML model
+- [ ] Optional OpenAI-compatible structured intent provider
+- [ ] Windows executor for safe, common desktop actions
+- [ ] Cancellation, action budgets and risk-based confirmation
+- [ ] Desktop interface, logs, settings and accessibility basics
+- [ ] Windows CI, tests, security policy and contributor docs
+
+## 0.2 — Context-aware desktop agent
+
+- [ ] Foreground-window and accessibility-tree context
+- [ ] Screen capture with privacy-aware preview
+- [ ] Numbered target grid for voice selection of visible controls
+- [ ] Goal checks after each UI action; application-scope preservation
+- [ ] Dialog handling and follow-up question state
+- [ ] Browser tab management for Brave, Chrome, Edge and Firefox
+
+## 0.3 — Productivity integrations
+
+- [ ] File and folder workflows with path-scope controls
+- [ ] Word, Excel and PowerPoint workflows
+- [ ] WhatsApp Web workflows with send confirmation
+- [ ] Media controls and richer keyboard/mouse actions
+- [ ] Custom commands and a documented plugin interface
+
+## 0.4 — Secure remote control
+
+- [ ] LAN-only remote server, disabled by default
+- [ ] Device pairing and short-lived authentication tokens
+- [ ] Mobile-friendly web client
+- [ ] WebSocket status and command events
+- [ ] Rate limits, origin checks, audit events and revocation
+
+## 1.0 — Public release
+
+- [ ] Signed Windows installer and reproducible release pipeline
+- [ ] Model download integrity checks and rollback-safe updates
+- [ ] Crash-safe settings migration
+- [ ] End-to-end test matrix on supported Windows versions
+- [ ] Accessibility review and translated documentation
+- [ ] Plugin SDK stability and compatibility policy
+
+## Project health
+
+The project will publish release notes, supported Windows versions, known limitations and test evidence. Features will not be advertised as complete solely because they appear in this roadmap.

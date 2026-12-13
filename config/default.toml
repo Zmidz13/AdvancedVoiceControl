@@ -1,0 +1,43 @@
+[app]
+name = "AdvancedVoiceControl"
+language = "pt-PT"
+start_minimized = false
+
+[audio]
+input_device = ""
+push_to_talk_key = "RightCtrl"
+open_microphone_only_while_pressed = true
+
+[speech]
+engine = "whisper.cpp"
+model = "ggml-small.bin"
+language = "pt"
+threads = 6
+
+[ai]
+enabled = false
+provider = "openai-compatible"
+model = "deepseek-chat"
+base_url = "https://api.deepseek.com"
+max_tokens = 220
+allow_external_search = false
+
+[browser]
+default = "brave"
+
+[agent]
+max_actions = 12
+timeout_seconds = 180
+confirm_high_risk = true
+preserve_application_scope = true
+
+[remote]
+enabled = false
+bind = "127.0.0.1"
+port = 8765
+authentication_required = true
+
+[ui]
+theme = "light"
+accent = "blue"
+language = "pt-PT"

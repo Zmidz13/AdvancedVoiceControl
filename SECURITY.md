@@ -1,0 +1,27 @@
+# Security Policy
+
+## Supported versions
+
+Security fixes are applied to the latest development branch. No stable release has been declared yet.
+
+## Reporting a vulnerability
+
+Please do not publish exploitable vulnerabilities in a public issue. Use GitHub's **Report a vulnerability** option on this repository (Security tab) when available. If private vulnerability reporting is unavailable, contact the maintainer through the public GitHub profile and request a private reporting channel. Include the affected version/commit, impact, reproduction steps and a suggested mitigation where possible.
+
+Please allow reasonable time for investigation and a coordinated fix before public disclosure.
+
+## Security boundaries
+
+AVC can interact with a user's desktop. Treat it as privileged software:
+
+- Never run the application elevated unless a specific feature requires it.
+- Do not expose remote control to a public network. The remote service is disabled by default and must require authentication.
+- Do not put provider keys in source files, screenshots, logs or issue reports.
+- AI output is untrusted. Only typed, allowlisted actions may reach an executor.
+- Destructive actions must require explicit user confirmation.
+- Microphone capture must stop when push-to-talk is released.
+- Audio retention and telemetry are opt-in only.
+
+## Scope
+
+This policy covers the AdvancedVoiceControl repository and official release artefacts. It does not cover third-party dependencies or unofficial builds, although reports about relevant upstream vulnerabilities are welcome.
