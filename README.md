@@ -1,6 +1,6 @@
 # AdvancedVoiceControl
 
-A Windows voice assistant written in Rust. Speak a short command or type it. Common actions run locally. Optional AI interpretation is disabled by default.
+A local-first Windows voice-control assistant written in Rust. Speak a short command or type it. Common actions run locally, and optional AI interpretation is disabled by default. The project aims to make everyday desktop interaction easier for people who prefer voice input or have difficulty using a keyboard and mouse. This is an early alpha, not a certified assistive technology or a substitute for established accessibility tools.
 
 [Download the Windows x64 alpha](https://github.com/Zmidz13/AdvancedVoiceControl/releases/tag/v0.1.0-alpha.4) · [Português de Portugal](README.pt-PT.md) · [Command reference](docs/command-reference.md)
 
@@ -19,7 +19,7 @@ With a disposable window active, hold Right Ctrl, say “minimize window” and 
 
 Search **Commands** for 104 examples in Portuguese, English or Spanish. Try “show numbers” to label accessible buttons or “show grid”, “zoom cell 3” and “click number 5” for a direct primary-screen click. Grid clicks are immediate. Test on a harmless window.
 
-[Window controls and feature coverage](docs/desktop-coverage.md) · [Local test results](docs/qa.md)
+[Window controls and feature coverage](docs/desktop-coverage.md) · [Local test results](docs/qa.md) · [Release validation checklist](docs/release-validation.md)
 
 ## Make it yours
 
