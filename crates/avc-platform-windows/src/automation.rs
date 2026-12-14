@@ -31,8 +31,10 @@ fn execute(
     cancel: &CancellationToken,
 ) -> Result<ActionOutcome, String> {
     cancel.check().map_err(|e| e.to_string())?;
-    if matches!(mode, "button" | "selectNamed" | "closeNamed" | "current" | "chatgpt" | "closeX")
-        && window.is_none()
+    if matches!(
+        mode,
+        "button" | "selectNamed" | "closeNamed" | "current" | "chatgpt" | "closeX"
+    ) && window.is_none()
     {
         return Err("Sem janela de destino.".into());
     }
@@ -79,5 +81,28 @@ fn execute(
             });
         }
         thread::sleep(Duration::from_millis(20));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn interactive_modes_require_a_bound_window() {
+        let cancel = CancellationToken::new();
+        for mode in [
+            "button",
+            "selectNamed",
+            "closeNamed",
+            "current",
+            "chatgpt",
+            "closeX",
+        ] {
+            assert_eq!(
+                run(mode, &cancel),
+                Err("Sem janela de destino.".into())
+            );
+        }
     }
 }
