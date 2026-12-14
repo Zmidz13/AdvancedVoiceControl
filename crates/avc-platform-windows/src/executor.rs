@@ -361,7 +361,9 @@ impl ActionExecutor for WindowsExecutor {
                 crate::automation::run(if *dark { "dark" } else { "light" }, cancel)
             }
             Action::NamedTab { site, close } => match (site.as_str(), close) {
-                ("chatgpt", false) => crate::automation::target("chatgpt", "", context, cancel),
+                ("chatgpt", false) => {
+                    crate::automation::target("chatgpt", "", context, cancel)
+                }
                 ("x", true) => crate::automation::target("closeX", "", context, cancel),
                 _ => crate::automation::target(
                     if *close { "closeNamed" } else { "selectNamed" },
@@ -419,7 +421,9 @@ impl ActionExecutor for WindowsExecutor {
             Action::BrowserNewTab => {
                 self.browser_shortcut(&[VK_CONTROL], b'T' as u16, "nova aba", true, cancel)
             }
-            Action::BrowserCloseTab => crate::automation::target("current", "", context, cancel),
+            Action::BrowserCloseTab => {
+                crate::automation::target("current", "", context, cancel)
+            }
             Action::BrowserNextTab => {
                 self.browser_shortcut(&[VK_CONTROL], VK_TAB, "separador seguinte", false, cancel)
             }
