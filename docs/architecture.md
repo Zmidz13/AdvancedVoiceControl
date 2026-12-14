@@ -25,7 +25,7 @@ AdvancedVoiceControl is a native Rust application organised around explicit boun
 
 - The AI provider never receives an executor handle or arbitrary tool access.
 - Model output is deserialised into a closed action enum; unknown actions are rejected.
-- The local parser runs before the provider.
+- The local parser runs before the provider by default. AI-first is an explicit opt-in; cancellation and direct dictation retain dedicated local handling.
 - The target application is part of execution context and should not change implicitly.
 - A cancellation signal is checked before and after each action and inside repeated actions.
 - A completed action must return evidence from the executor; model text alone is not evidence.
@@ -39,4 +39,4 @@ Provider adapters implement a narrow intent-provider interface. Platform adapter
 
 The dispatcher receives keyboard, capture, transcript and UI events. A separate Whisper worker checks a generation counter to abort stale recordings. The planner and cancellable HTTP future share the engine token. A pending action keeps its original foreground context for up to 60 seconds. Clarification state is separate and session-local. The next utterance or text reply goes to the pending question, even if it matches a local command. Stop cancels it. When enabled, a screen request passes through a one-shot approval channel before an image can leave the process.
 
-The primary-monitor grid lives in a non-activating egui viewport. Only direct commands can request a cell. The executor uses a fixed helper for named tabs, with a window handle guard and post-action selection or tab-count checks. Some keyboard actions remain unverified. A general observe-plan-act loop is future work.
+The primary-monitor grid lives in a non-activating egui viewport. Only direct commands can request a cell. The executor uses a fixed helper for tab and button operations. The helper is given the captured window handle and process ID; it checks focus and process identity before invoking UI Automation. Tab selection and tab-count checks provide limited post-action evidence. These checks reduce, but cannot eliminate, native focus and control changes between observation and invocation. Some keyboard actions remain unverified. A general observe-plan-act loop is future work.

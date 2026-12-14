@@ -18,16 +18,26 @@ pub fn target(
     context: &avc_core::ExecutionContext,
     cancel: &CancellationToken,
 ) -> Result<ActionOutcome, String> {
-    let (h, _) = context.window.ok_or("Sem janela ativa.")?;
-    execute(mode, text, Some(h), cancel)
+    let target = context.window.ok_or("Sem janela ativa.")?;
+    if crate::identity(target.0) != Some(target) {
+        return Err("A janela mudou. Repete o pedido.".into());
+    }
+    execute(mode, text, Some(target), cancel)
 }
 fn execute(
     mode: &str,
     text: &str,
-    window: Option<usize>,
+    window: Option<(usize, u32)>,
     cancel: &CancellationToken,
 ) -> Result<ActionOutcome, String> {
     cancel.check().map_err(|e| e.to_string())?;
+    if matches!(
+        mode,
+        "button" | "selectNamed" | "closeNamed" | "current" | "chatgpt" | "closeX"
+    ) && window.is_none()
+    {
+        return Err("Sem janela de destino.".into());
+    }
     let mut child = Command::new(r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe")
         .args([
             "-NoProfile",
@@ -36,14 +46,8 @@ fn execute(
             include_str!("automation.ps1"),
         ])
         .env("AVC_OPERATION", mode)
-        .env(
-            "AVC_WINDOW",
-            window
-                .unwrap_or_else(|| unsafe {
-                    windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow()
-                } as usize)
-                .to_string(),
-        )
+        .env("AVC_WINDOW", window.map_or(0, |(h, _)| h).to_string())
+        .env("AVC_PROCESS", window.map_or(0, |(_, pid)| pid).to_string())
         .env("AVC_RESPONSE", text)
         .creation_flags(0x08000000)
         .stdin(Stdio::null())
@@ -77,5 +81,28 @@ fn execute(
             });
         }
         thread::sleep(Duration::from_millis(20));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn interactive_modes_require_a_bound_window() {
+        let cancel = CancellationToken::new();
+        for mode in [
+            "button",
+            "selectNamed",
+            "closeNamed",
+            "current",
+            "chatgpt",
+            "closeX",
+        ] {
+            assert_eq!(
+                run(mode, &cancel),
+                Err("Sem janela de destino.".into())
+            );
+        }
     }
 }
