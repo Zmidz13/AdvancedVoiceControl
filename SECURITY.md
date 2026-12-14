@@ -15,12 +15,12 @@ Please allow reasonable time for investigation and a coordinated fix before publ
 AVC can interact with a user's desktop. Treat it as privileged software:
 
 - Never run the application elevated unless a specific feature requires it.
-- Do not expose remote control to a public network. The remote service is disabled by default and must require authentication.
+- The current alpha has no remote control listener. Any future remote service must be disabled by default, authenticated and restricted to a trusted network.
 - Do not put provider keys in source files, screenshots, logs or issue reports.
 - AI output is untrusted. Only typed, allowlisted actions may reach an executor.
 - Destructive actions must require explicit user confirmation.
 - Push-to-talk capture ends on release. Continuous listening requires opt-in and must stop on emergency cancellation.
-- Audio retention and telemetry are opt-in only.
+- Audio is held in memory during local recognition. Do not retain raw audio or transcripts by default. The application writes local diagnostic logs; these are not evidence of remote telemetry. Do not share logs without redacting personal data. See [provider configuration](docs/providers.md) for optional outbound requests.
 
 ## Scope
 
