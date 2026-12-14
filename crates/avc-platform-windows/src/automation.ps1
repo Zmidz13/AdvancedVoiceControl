@@ -24,6 +24,11 @@ $hwnd = [Focus]::GetForegroundWindow()
 if ($hwnd.ToInt64() -ne [long]$env:AVC_WINDOW) { exit 1 }
 $root = [Windows.Automation.AutomationElement]::FromHandle($hwnd)
 $browserId = $root.Current.ProcessId
+if ($browserId -ne [int]$env:AVC_PROCESS) { exit 1 }
+function Test-BoundWindow {
+    if ([Focus]::GetForegroundWindow() -ne $hwnd) { return $false }
+    return [Windows.Automation.AutomationElement]::FromHandle($hwnd).Current.ProcessId -eq $browserId
+}
 if ($mode -eq 'button') {
     $label = $env:AVC_RESPONSE
     if ([string]::IsNullOrWhiteSpace($label)) { exit 1 }
@@ -31,9 +36,9 @@ if ($mode -eq 'button') {
     $buttons = @($root.FindAll([Windows.Automation.TreeScope]::Descendants,$byType) | Where-Object {
         $_.Current.Name -eq $label -and $_.Current.IsEnabled -and !$_.Current.IsOffscreen
     })
-    if ($buttons.Count -ne 1 -or [Focus]::GetForegroundWindow() -ne $hwnd) { exit 1 }
+    if ($buttons.Count -ne 1 -or !(Test-BoundWindow)) { exit 1 }
     $button = $buttons[0]
-    if ($button.Current.Name -ne $label -or $button.Current.IsOffscreen) { exit 1 }
+    if ($button.Current.Name -ne $label -or $button.Current.IsOffscreen -or !$button.Current.IsEnabled -or !(Test-BoundWindow)) { exit 1 }
     $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
     exit 0
 }
@@ -75,19 +80,21 @@ $targets = @($tabs | Where-Object {
         current { $item.GetCurrentPattern($pattern).Current.IsSelected }
     }
 })
-if ($targets.Count -ne 1 -or [Focus]::GetForegroundWindow() -ne $hwnd) { exit 1 }
+if ($targets.Count -ne 1 -or !(Test-BoundWindow)) { exit 1 }
 $target = $targets[0]
 if ($mode -in 'chatgpt','selectNamed') {
     $selection = $target.GetCurrentPattern($pattern)
+    if (!(Test-BoundWindow)) { exit 1 }
     if (!$selection.Current.IsSelected) { $selection.Select() }
     Start-Sleep -Milliseconds 180
     if (!$selection.Current.IsSelected) { exit 1 }
 } else {
     $buttons = @(Find-ControlType $target ([Windows.Automation.ControlType]::Button) | Where-Object { $_.Current.Name -match '^(Close|Close tab|Fechar|Fechar separador|Fechar guia|Cerrar pestaña)$' })
-    if ($buttons.Count -ne 1 -or $tabs.Count -lt 2 -or [Focus]::GetForegroundWindow() -ne $hwnd) { exit 1 }
+    if ($buttons.Count -ne 1 -or $tabs.Count -lt 2 -or !(Test-BoundWindow)) { exit 1 }
     if ($mode -eq 'closeNamed' -and !(Test-TabTitle (Get-TabTitle $target))) { exit 1 }
     if ($mode -eq 'closeX' -and (Get-TabTitle $target) -notmatch '^(?!ChatGPT)(X|.+ / X)$') { exit 1 }
     if ($mode -eq 'current' -and !$target.GetCurrentPattern($pattern).Current.IsSelected) { exit 1 }
+    if (!(Test-BoundWindow)) { exit 1 }
     $buttons[0].GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
     Start-Sleep -Milliseconds 350
     $after = @(Get-BrowserTabs)
