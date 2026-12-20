@@ -24,6 +24,9 @@ pub struct AdvancedVoiceControlApp {
     confirmation: Option<String>,
     question: Option<String>,
     logs: VecDeque<String>,
+    downloading: bool,
+    download_downloaded: u64,
+    download_total: Option<u64>,
 }
 
 impl AdvancedVoiceControlApp {
@@ -40,6 +43,9 @@ impl AdvancedVoiceControlApp {
             confirmation: None,
             question: None,
             logs: VecDeque::new(),
+            downloading: false,
+            download_downloaded: 0,
+            download_total: None,
         }
     }
 
@@ -69,6 +75,19 @@ impl AdvancedVoiceControlApp {
                 UiEvent::ConfirmationRequired(value) => self.confirmation = Some(value),
                 UiEvent::Question(value) => self.question = Some(value),
                 UiEvent::ModelReady(value) => self.model_ready = value,
+                UiEvent::ModelDownloadProgress {
+                    downloaded_bytes,
+                    total_bytes,
+                } => {
+                    self.downloading = true;
+                    self.download_downloaded = downloaded_bytes;
+                    self.download_total = total_bytes;
+                }
+                UiEvent::ModelDownloadFinished => {
+                    self.downloading = false;
+                    self.download_downloaded = 0;
+                    self.download_total = None;
+                }
                 UiEvent::ClearPending => {
                     self.confirmation = None;
                     self.question = None;
@@ -571,7 +590,7 @@ impl AdvancedVoiceControlApp {
             });
     }
 
-    fn settings_page(&self, ui: &mut egui::Ui) {
+    fn settings_page(&mut self, ui: &mut egui::Ui) {
         ui.label(RichText::new("Preferences").size(17.0).strong());
         ui.add_space(12.0);
         Frame::new()
@@ -600,9 +619,74 @@ impl AdvancedVoiceControlApp {
                     if self.model_ready {
                         "Ready"
                     } else {
-                        "Missing — add ggml-small.bin to the models folder"
+                        "Missing — download ggml-small.bin or add it to the models folder"
                     },
                 );
+                if !self.model_ready {
+                    ui.add_space(4.0);
+                    ui.label(
+                        RichText::new(
+                            "Source: ggml-small.bin from ggerganov/whisper.cpp on Hugging Face (MIT licence). 465 MiB. The download is verified against the upstream size and SHA-256 checksum before it is installed, and an existing model is kept if the download fails.",
+                        )
+                        .size(9.5)
+                        .color(theme::MUTED),
+                    );
+                    ui.add_space(8.0);
+                    if self.downloading {
+                        let fraction = match self.download_total {
+                            Some(total) if total > 0 => {
+                                (self.download_downloaded as f32 / total as f32).clamp(0.0, 1.0)
+                            }
+                            _ => 0.0,
+                        };
+                        ui.add(egui::ProgressBar::new(fraction));
+                        ui.add_space(6.0);
+                        let detail = match self.download_total {
+                            Some(total) if total > 0 => {
+                                format!(
+                                    "Downloading model… {:.1} MiB of {:.1} MiB ({:.0}%)",
+                                    self.download_downloaded as f64 / 1_048_576.0,
+                                    total as f64 / 1_048_576.0,
+                                    fraction * 100.0,
+                                )
+                            }
+                            _ => format!(
+                                "Downloading model… {:.1} MiB",
+                                self.download_downloaded as f64 / 1_048_576.0,
+                            ),
+                        };
+                        ui.label(RichText::new(detail).size(10.0).color(theme::TEXT));
+                        ui.add_space(8.0);
+                        if ui.button("Cancel download").clicked() {
+                            let _ = self
+                                .runtime
+                                .commands
+                                .send(UserCommand::CancelDownload);
+                        }
+                    } else if ui.button("Download Whisper model").clicked() {
+                        self.downloading = true;
+                        self.download_downloaded = 0;
+                        self.download_total = None;
+                        let _ = self.runtime.commands.send(UserCommand::DownloadModel);
+                    }
+                    if self.downloading {
+                        ui.label(
+                            RichText::new(
+                                "Cancelling removes the partial download and keeps any existing model.",
+                            )
+                            .size(9.5)
+                            .color(theme::MUTED),
+                        );
+                    } else {
+                        ui.label(
+                            RichText::new(
+                                "Restart AVC after the download finishes to enable voice input.",
+                            )
+                            .size(9.5)
+                            .color(theme::MUTED),
+                        );
+                    }
+                }
             });
         ui.add_space(10.0);
         Frame::new()

@@ -4,6 +4,9 @@ All notable changes to AdvancedVoiceControl are documented here.
 
 ## [Unreleased]
 
+### Added
+- Model download with progress and cancellation in Settings, plus a verified PowerShell download script: downloads stream to a temporary file, are checked against the pinned upstream size and SHA-256 checksum for ggml-small.bin from ggerganov/whisper.cpp (MIT), and are moved into the models directory only after validation, preserving any existing model on failure.
+
 ## [0.1.0-alpha.1] - 2026-12-13
 
 ### Added

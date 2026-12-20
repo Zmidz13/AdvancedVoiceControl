@@ -65,7 +65,7 @@ cargo build --release
 cargo run -p avc-desktop
 ~~~
 
-On first launch, AVC creates its per-user configuration and data directories. Run scripts/download-model.ps1 in PowerShell to fetch the compatible GGML model into %LOCALAPPDATA%\AdvancedVoiceControl\models\ggml-small.bin. The model is distributed by the ggerganov/whisper.cpp project and is not committed to this repository. Restart AVC after the download; push-to-talk stays disabled while the model is missing. See [speech models](docs/speech-models.md).
+On first launch, AVC creates its per-user configuration and data directories. When the model is missing you can download it from Settings (progress shown, cancellable, verified against the upstream size and SHA-256 checksum before it is installed), or run scripts/download-model.ps1 in PowerShell (Ctrl+C cancels). Both paths fetch ggml-small.bin from the ggerganov/whisper.cpp project on Hugging Face (MIT licence) into %LOCALAPPDATA%\AdvancedVoiceControl\models\ggml-small.bin, downloading to a temporary file first so an existing model is preserved if a download fails. The model weights are not committed to this repository. Restart AVC after the download; push-to-talk stays disabled while the model is missing. See [speech models](docs/speech-models.md).
 
 ### Optional AI provider
 

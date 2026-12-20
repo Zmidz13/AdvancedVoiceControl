@@ -4,7 +4,11 @@ use avc_core::{
 };
 use avc_platform_windows::{WindowsExecutor, foreground_context};
 use avc_provider::{OpenAiCompatibleProvider, ProviderConfig};
-use avc_speech::{PttEvent, WhisperRecognizer, spawn_right_control_listener};
+use avc_speech::{
+    ModelDownloadError, ModelSpec, PttEvent, WhisperRecognizer, download_model,
+    model_download::{DownloadProgress, MODEL_SOURCE_ATTRIBUTION},
+    spawn_right_control_listener,
+};
 use crossbeam_channel::{Receiver, Sender, never, select, unbounded};
 use parking_lot::Mutex;
 use std::{
@@ -23,6 +27,8 @@ pub enum UserCommand {
     Confirm,
     Dismiss,
     Stop,
+    DownloadModel,
+    CancelDownload,
 }
 
 #[derive(Debug, Clone)]
@@ -35,6 +41,11 @@ pub enum UiEvent {
     ConfirmationRequired(String),
     Question(String),
     ModelReady(bool),
+    ModelDownloadProgress {
+        downloaded_bytes: u64,
+        total_bytes: Option<u64>,
+    },
+    ModelDownloadFinished,
     ClearPending,
     Error(String),
 }
@@ -54,6 +65,9 @@ struct WorkerContext {
     active: Arc<AtomicBool>,
     pending: Arc<Mutex<Option<PendingPlan>>>,
     pending_question: Arc<Mutex<Option<(String, String)>>>,
+    download_token: CancellationToken,
+    downloading: Arc<AtomicBool>,
+    model_path: PathBuf,
 }
 
 pub struct RuntimeHandle {
@@ -208,6 +222,9 @@ fn run_worker(command_rx: Receiver<UserCommand>, events: Sender<UiEvent>) {
         active: Arc::new(AtomicBool::new(false)),
         pending: Arc::new(Mutex::new(None)),
         pending_question: Arc::new(Mutex::new(None)),
+        download_token: CancellationToken::new(),
+        downloading: Arc::new(AtomicBool::new(false)),
+        model_path: model_path.clone(),
     };
 
     let input_device = config
@@ -255,11 +272,23 @@ fn run_worker(command_rx: Receiver<UserCommand>, events: Sender<UiEvent>) {
                 }
                 Ok(UserCommand::Stop) => {
                     context.engine.cancel.cancel();
+                    context.download_token.cancel();
                     context.pending.lock().take();
                     context.pending_question.lock().take();
                     let _ = events.send(UiEvent::ClearPending);
                     let _ = events.send(UiEvent::Status("Cancellation requested".into()));
                     let _ = events.send(UiEvent::Activity("User requested cancellation.".into()));
+                }
+                Ok(UserCommand::DownloadModel) => start_model_download(&context),
+                Ok(UserCommand::CancelDownload) => {
+                    context.download_token.cancel();
+                    let _ = events.send(UiEvent::Status(
+                        "Cancelling model download…".into(),
+                    ));
+                    let _ = events.send(UiEvent::Activity(
+                        "Model download cancellation requested. Any existing model will be kept."
+                            .into(),
+                    ));
                 }
                 Err(_) => break,
             },
@@ -292,6 +321,78 @@ fn run_worker(command_rx: Receiver<UserCommand>, events: Sender<UiEvent>) {
                 Err(_) => break,
             }
         }
+    }
+}
+
+fn start_model_download(worker: &WorkerContext) {
+    if worker.downloading.swap(true, Ordering::SeqCst) {
+        let _ = worker.events.send(UiEvent::Activity(
+            "A model download is already in progress.".into(),
+        ));
+        return;
+    }
+    worker.download_token.reset();
+    let downloading = worker.downloading.clone();
+    let events = worker.events.clone();
+    let worker = worker.clone();
+    let spawned = thread::Builder::new()
+        .name("avc-model-download".into())
+        .spawn(move || {
+            let spec = ModelSpec::whisper_small();
+            let token = worker.download_token.clone();
+            let events = worker.events.clone();
+            // The downloader reports every chunk; forward at most roughly
+            // one update per MiB so the UI channel stays small.
+            let mut last_sent: u64 = 0;
+            let mut on_progress = move |update: DownloadProgress| {
+                let complete = update.total_bytes == Some(update.downloaded_bytes);
+                if complete || update.downloaded_bytes >= last_sent.saturating_add(1024 * 1024) {
+                    last_sent = update.downloaded_bytes;
+                    let _ = events.send(UiEvent::ModelDownloadProgress {
+                        downloaded_bytes: update.downloaded_bytes,
+                        total_bytes: update.total_bytes,
+                    });
+                }
+            };
+            let result = download_model(
+                &spec,
+                &worker.model_path,
+                &move || token.is_cancelled(),
+                &mut on_progress,
+            );
+            worker.downloading.store(false, Ordering::SeqCst);
+            match result {
+                Ok(path) => {
+                    let _ = worker.events.send(UiEvent::Activity(format!(
+                        "Model downloaded and verified ({MODEL_SOURCE_ATTRIBUTION}): {}. Restart AVC to enable voice input.",
+                        path.display()
+                    )));
+                    let _ = worker.events.send(UiEvent::Status(
+                        "Model downloaded and verified · restart AVC".into(),
+                    ));
+                }
+                Err(ModelDownloadError::Cancelled) => {
+                    let _ = worker.events.send(UiEvent::Activity(
+                        "Model download cancelled. Any existing model was kept unchanged."
+                            .into(),
+                    ));
+                    let _ = worker.events.send(UiEvent::Status("Ready".into()));
+                }
+                Err(error) => {
+                    let _ = worker.events.send(UiEvent::Error(format!(
+                        "Model download failed: {error} Any existing model was kept unchanged."
+                    )));
+                    let _ = worker.events.send(UiEvent::Status("Ready".into()));
+                }
+            }
+            let _ = worker.events.send(UiEvent::ModelDownloadFinished);
+        });
+    if let Err(error) = spawned {
+        downloading.store(false, Ordering::SeqCst);
+        let _ = events.send(UiEvent::Error(format!(
+            "Could not start the model download: {error}"
+        )));
+        let _ = events.send(UiEvent::ModelDownloadFinished);
     }
 }
 

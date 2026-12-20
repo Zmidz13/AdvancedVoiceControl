@@ -5,6 +5,11 @@
 *.log
 /logs/
 /models/
+# Downloaded Whisper weights and partial downloads; never commit model weights.
+ggml-*.bin
+*/*.download-part
+*.bin.part-download-*
+*.bin.backup-*
 /config/settings.local.toml
 *.user
 *.suo
