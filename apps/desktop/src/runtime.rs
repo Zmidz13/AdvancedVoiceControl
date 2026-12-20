@@ -4,7 +4,7 @@ use avc_core::{
 };
 use avc_platform_windows::{WindowsExecutor, foreground_context};
 use avc_provider::{OpenAiCompatibleProvider, ProviderConfig};
-use avc_speech::{PttEvent, WhisperRecognizer, spawn_right_control_listener};
+use avc_speech::{PttEvent, WhisperRecognizer, spawn_right_control_listener_if_ready};
 use crossbeam_channel::{Receiver, Sender, never, select, unbounded};
 use parking_lot::Mutex;
 use std::{
@@ -72,6 +72,34 @@ pub fn start() -> RuntimeHandle {
         commands: command_tx,
         events: event_rx,
     }
+}
+
+/// Discards any plan awaiting confirmation and any pending follow-up
+/// question, so neither can run afterwards. Returns whether anything
+/// was discarded.
+fn clear_pending_state(
+    pending: &Mutex<Option<PendingPlan>>,
+    pending_question: &Mutex<Option<(String, String)>>,
+) -> bool {
+    let had_plan = pending.lock().take().is_some();
+    let had_question = pending_question.lock().take().is_some();
+    had_plan || had_question
+}
+
+/// Stop button behaviour: cancel the shared token (running actions and
+/// continuous scrolling observe it between steps) and discard any
+/// pending plan or follow-up question.
+fn handle_stop(
+    pending: &Mutex<Option<PendingPlan>>,
+    pending_question: &Mutex<Option<(String, String)>>,
+    cancel: &CancellationToken,
+    events: &Sender<UiEvent>,
+) {
+    cancel.cancel();
+    clear_pending_state(pending, pending_question);
+    let _ = events.send(UiEvent::ClearPending);
+    let _ = events.send(UiEvent::Status("Cancellation requested".into()));
+    let _ = events.send(UiEvent::Activity("User requested cancellation.".into()));
 }
 
 fn app_data_paths() -> anyhow::Result<(PathBuf, PathBuf, PathBuf)> {
@@ -216,9 +244,14 @@ fn run_worker(command_rx: Receiver<UserCommand>, events: Sender<UiEvent>) {
         .and_then(toml::Value::as_str)
         .unwrap_or("")
         .to_owned();
-    let ptt_rx = if recognizer.is_some() {
-        let (ptt_tx, ptt_rx) = unbounded();
-        spawn_right_control_listener(input_device, ptt_tx);
+    let (ptt_tx, ptt_rx) = unbounded();
+    // The listener (and therefore the microphone) is only started when a
+    // model is installed; see `spawn_right_control_listener_if_ready`.
+    let ptt_rx = if spawn_right_control_listener_if_ready(
+        recognizer.is_some(),
+        input_device,
+        ptt_tx,
+    ) {
         ptt_rx
     } else {
         let _ = events.send(UiEvent::Activity(
@@ -247,19 +280,18 @@ fn run_worker(command_rx: Receiver<UserCommand>, events: Sender<UiEvent>) {
                     }
                 }
                 Ok(UserCommand::Dismiss) => {
-                    context.pending.lock().take();
-                    context.pending_question.lock().take();
+                    clear_pending_state(&context.pending, &context.pending_question);
                     let _ = events.send(UiEvent::ClearPending);
                     let _ = events.send(UiEvent::Status("Ready".into()));
                     let _ = events.send(UiEvent::Activity("Pending request dismissed.".into()));
                 }
                 Ok(UserCommand::Stop) => {
-                    context.engine.cancel.cancel();
-                    context.pending.lock().take();
-                    context.pending_question.lock().take();
-                    let _ = events.send(UiEvent::ClearPending);
-                    let _ = events.send(UiEvent::Status("Cancellation requested".into()));
-                    let _ = events.send(UiEvent::Activity("User requested cancellation.".into()));
+                    handle_stop(
+                        &context.pending,
+                        &context.pending_question,
+                        &context.engine.cancel,
+                        &events,
+                    );
                 }
                 Err(_) => break,
             },
@@ -312,8 +344,7 @@ fn process_text(text: String, worker: &WorkerContext) {
             .any(|action| matches!(action, avc_core::Action::Stop))
     {
         worker.engine.cancel.cancel();
-        worker.pending.lock().take();
-        worker.pending_question.lock().take();
+        clear_pending_state(&worker.pending, &worker.pending_question);
         let _ = worker.events.send(UiEvent::ClearPending);
         let _ = worker
             .events
@@ -497,4 +528,73 @@ fn execute_plan(stored: PendingPlan, confirmed: bool, worker: WorkerContext) {
             }
             worker.active.store(false, Ordering::SeqCst);
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use avc_core::Action;
+
+    fn pending_close_plan() -> PendingPlan {
+        PendingPlan {
+            plan: ActionPlan::single(Action::CloseApp {
+                app: "discord".into(),
+            }),
+            context: ExecutionContext::default(),
+        }
+    }
+
+    #[test]
+    fn e2e_stop_discards_pending_plan_and_question_and_cancels_token() {
+        let pending = Mutex::new(Some(pending_close_plan()));
+        let pending_question = Mutex::new(Some((
+            "close discord".to_owned(),
+            "which window?".to_owned(),
+        )));
+        let cancel = CancellationToken::new();
+        let (events_tx, events_rx) = unbounded();
+
+        handle_stop(&pending, &pending_question, &cancel, &events_tx);
+
+        assert!(cancel.is_cancelled(), "Stop must cancel the shared token");
+        assert!(pending.lock().is_none(), "pending plan must be discarded");
+        assert!(
+            pending_question.lock().is_none(),
+            "pending question must be discarded"
+        );
+        // Nothing remains for a later Confirm to execute.
+        assert!(!clear_pending_state(&pending, &pending_question));
+
+        let mut received = Vec::new();
+        while let Ok(event) = events_rx.try_recv() {
+            received.push(event);
+        }
+        assert!(
+            received
+                .iter()
+                .any(|event| matches!(event, UiEvent::ClearPending)),
+            "UI must be told to clear the pending confirmation, got {received:?}"
+        );
+        assert!(
+            received.iter().any(|event| matches!(
+                event,
+                UiEvent::Status(status) if status == "Cancellation requested"
+            )),
+            "UI must show the cancellation status, got {received:?}"
+        );
+    }
+
+    #[test]
+    fn e2e_stop_without_pending_work_still_cancels_token() {
+        let pending = Mutex::new(None);
+        let pending_question = Mutex::new(None);
+        let cancel = CancellationToken::new();
+        let (events_tx, _events_rx) = unbounded();
+
+        handle_stop(&pending, &pending_question, &cancel, &events_tx);
+
+        assert!(cancel.is_cancelled());
+        assert!(pending.lock().is_none());
+        assert!(pending_question.lock().is_none());
+    }
 }

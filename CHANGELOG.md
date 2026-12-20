@@ -4,6 +4,9 @@ All notable changes to AdvancedVoiceControl are documented here.
 
 ## [Unreleased]
 
+### Added
+- Repeatable Windows end-to-end tests for push-to-talk and cancellation using a fake audio source. The tests verify that only Right Ctrl starts capture, that release closes the session, that Stop cancels continuous scrolling and pending plans, and that the microphone stays closed when no model is installed. They run in CI without a microphone and do not record real audio. See `docs/development.md` for the manual Windows checks that remain necessary.
+
 ## [0.1.0-alpha.1] - 2026-12-13
 
 ### Added

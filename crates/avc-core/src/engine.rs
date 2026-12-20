@@ -112,9 +112,17 @@ impl CommandEngine {
                 report.cancelled = true;
                 return Ok(report);
             }
-            let outcome = executor
-                .execute(action, context, &self.cancel)
-                .map_err(EngineError::Provider)?;
+            let outcome = match executor.execute(action, context, &self.cancel) {
+                Ok(outcome) => outcome,
+                // Executors report aborts (for example a continuous scroll
+                // loop that observed Stop) as plain errors. When the token
+                // is cancelled that is a cancellation, not a provider failure.
+                Err(_error) if self.cancel.is_cancelled() => {
+                    report.cancelled = true;
+                    return Err(EngineError::Cancelled);
+                }
+                Err(error) => return Err(EngineError::Provider(error)),
+            };
             if self.cancel.check().is_err() {
                 report.cancelled = true;
                 return Err(EngineError::Cancelled);
